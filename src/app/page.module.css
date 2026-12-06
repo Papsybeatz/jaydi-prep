@@ -56,7 +56,7 @@
 .sideSectionTitle {
   margin: 46px 0 12px 10px;
   color: #a19899;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.12em;
 }
@@ -70,7 +70,7 @@
   padding: 0 11px;
   border-radius: 9px;
   color: #726567;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 550;
 }
 
@@ -99,7 +99,7 @@
 
 .upcomingLink {
   color: #948a8b;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .upcomingLink svg {
@@ -109,7 +109,7 @@
 .comingSoon {
   margin-left: auto;
   color: #a89fa0;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 750;
   letter-spacing: 0.08em;
 }
@@ -143,13 +143,13 @@
 .coachOverline {
   margin-bottom: 7px;
   color: #937f81;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.1em;
 }
 
 .coachCard h2 {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.2px;
 }
@@ -157,7 +157,7 @@
 .coachCard > p:not(.coachOverline) {
   margin-top: 8px;
   color: #867a7b;
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1.6;
 }
 
@@ -167,7 +167,7 @@
   gap: 7px;
   margin-top: 15px;
   color: #77686a;
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .coachAvailability > span,
@@ -182,7 +182,7 @@
 .sidebarFoot {
   padding: 18px 4px 0;
   color: #aaa1a2;
-  font-size: 10px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -199,7 +199,7 @@
 .accountEmail {
   overflow: hidden;
   color: #847879;
-  font-size: 11px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -217,7 +217,7 @@
   color: #7d1f2e;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -229,7 +229,7 @@
 .accountError {
   margin-top: 7px;
   color: #a32030;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -256,7 +256,7 @@
 
 .breadcrumb {
   color: #908385;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .breadcrumb span {
@@ -269,7 +269,7 @@
   align-items: center;
   gap: 8px;
   color: #716264;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -311,7 +311,7 @@
   gap: 10px;
   margin-bottom: 19px;
   color: #816e70;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.13em;
 }
@@ -340,7 +340,7 @@
   max-width: 420px;
   margin-top: 16px;
   color: #807173;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.8;
 }
 
@@ -355,7 +355,7 @@
   background: var(--red);
   box-shadow: 0 4px 10px #9a263822;
   color: #fff;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 650;
   transition: background 160ms ease, transform 160ms ease;
 }
@@ -371,7 +371,7 @@
   gap: 8px;
   margin-top: 17px;
   color: #908385;
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .heroNoteIcon {
@@ -612,7 +612,7 @@
 
 .noteCopy > span {
   color: #958587;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -621,14 +621,14 @@
 .noteCopy h2 {
   margin-top: 5px;
   color: #443335;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 680;
 }
 
 .noteCopy p {
   margin-top: 4px;
   color: #918788;
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1.6;
 }
 
@@ -642,7 +642,7 @@
 .noteCount {
   margin-right: 7px;
   color: #a59a9b;
-  font-size: 9px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -679,7 +679,7 @@
 .sectionEyebrow {
   margin-bottom: 9px;
   color: #907f81;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.12em;
 }
@@ -694,7 +694,7 @@
 .formHeading > div:first-child > p:last-child {
   margin-top: 7px;
   color: #908586;
-  font-size: 11px;
+  font-size: 16px;
 }
 
 .stepBadge {
@@ -703,14 +703,14 @@
   gap: 8px;
   padding-bottom: 4px;
   color: #a09697;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 730;
   letter-spacing: 0.09em;
 }
 
 .stepBadge span {
   color: #806467;
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0;
 }
 
@@ -771,21 +771,21 @@
 
 .cardHeading label {
   color: #453537;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
 }
 
 .cardHeading p {
   margin-top: 4px;
   color: #93898a;
-  font-size: 10px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
 .cardNumber {
   align-self: flex-start;
   color: #bab0b1;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -826,13 +826,13 @@
   align-items: baseline;
   gap: 0 4px;
   color: #958b8c;
-  font-size: 10px;
+  font-size: 15px;
 }
 
 .uploadButton {
   color: #67464a;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -844,7 +844,7 @@
   width: 100%;
   margin-top: 5px;
   color: #a9a0a1;
-  font-size: 9px;
+  font-size: 14px;
 }
 
 .fileInput {
@@ -864,7 +864,7 @@
 
 .statusMessage {
   color: #7b6568;
-  font-size: 11px;
+  font-size: 15px;
 }
 
 .preview {
@@ -880,7 +880,7 @@
   gap: 7px;
   margin-bottom: 8px;
   color: #735b5e;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -898,7 +898,7 @@
   overflow: auto;
   color: #75686a;
   font: inherit;
-  font-size: 10px;
+  font-size: 15px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -906,7 +906,7 @@
 
 .textareaLabel {
   color: #726567;
-  font-size: 10px;
+  font-size: 16px;
   font-weight: 650;
 }
 
@@ -919,7 +919,7 @@
   background: #fdfdfb;
   color: #433537;
   font: inherit;
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.65;
   transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -937,7 +937,7 @@
 
 .error {
   color: #a12626;
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1.55;
 }
 
@@ -954,7 +954,7 @@
   align-items: center;
   gap: 7px;
   color: #94898a;
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .submit {
@@ -971,7 +971,7 @@
   color: #fff;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 650;
   transition: background 150ms ease, transform 150ms ease;
 }
@@ -991,7 +991,7 @@
   margin-top: -8px;
   margin-right: 2px;
   color: #a39a9b;
-  font-size: 9px;
+  font-size: 14px;
 }
 
 .bottomPrompt {
@@ -1018,14 +1018,14 @@
 .bottomPrompt p {
   flex: 1;
   color: #685658;
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 620;
   line-height: 1.55;
 }
 
 .bottomPrompt p span {
   color: #948889;
-  font-size: 10px;
+  font-size: 15px;
   font-weight: 400;
 }
 
@@ -1067,7 +1067,7 @@
 .footerBrand p {
   margin-top: 9px;
   color: #958b8c;
-  font-size: 10px;
+  font-size: 15px;
 }
 
 .footerLinks {
@@ -1079,7 +1079,7 @@
 
 .footerLinks a {
   color: #807173;
-  font-size: 10px;
+  font-size: 15px;
 }
 
 .footerLinks a:hover {
@@ -1093,13 +1093,13 @@
   gap: 6px;
   padding-top: 7px;
   color: #807173;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .socialSoon {
   color: #aaa1a2;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -1114,7 +1114,7 @@
 
 .footerDetails p {
   color: #958b8c;
-  font-size: 9px;
+  font-size: 15px;
   line-height: 1.6;
   scroll-margin-top: 16px;
 }
@@ -1132,7 +1132,7 @@
   padding-top: 12px;
   border-top: 1px solid #f1eded;
   color: #a49b9c;
-  font-size: 9px;
+  font-size: 13px;
 }
 
 @media (max-width: 1050px) {
@@ -1252,7 +1252,7 @@
     gap: 8px;
     margin: 0;
     padding: 0 11px;
-    font-size: 11px;
+    font-size: 15px;
   }
 
   .sideLink > span {
@@ -1294,7 +1294,7 @@
 
   .heroDescription {
     max-width: 100%;
-    font-size: 12px;
+    font-size: 16px;
   }
 
   .heroArt {
@@ -1320,11 +1320,11 @@
   }
 
   .noteCopy h2 {
-    font-size: 11px;
+    font-size: 16px;
   }
 
   .noteCopy p {
-    font-size: 10px;
+    font-size: 15px;
   }
 
   .noteControls {
@@ -1379,7 +1379,7 @@
   }
 
   .uploadText {
-    font-size: 9px;
+    font-size: 15px;
   }
 
   .submitRow {

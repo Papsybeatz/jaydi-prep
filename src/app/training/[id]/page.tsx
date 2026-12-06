@@ -73,7 +73,7 @@ export default async function TrainingPage({
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "48px 24px" }}>
       <p><Link href="/history">← Training history</Link></p>
       <h1 style={{ margin: "24px 0 8px" }}>Interview training</h1>
-      <p style={{ color: "#586158", marginBottom: 28 }}>
+      <p style={{ color: "#586158", marginBottom: 28, fontSize: 16 }}>
         Created {new Date(training.createdAt).toLocaleString()}
       </p>
 
@@ -100,7 +100,7 @@ export default async function TrainingPage({
         />
       )}
 
-      <article style={{ lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
+      <article style={{ fontSize: 17, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
         {training.lectureText}
       </article>
     </main>

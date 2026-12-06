@@ -1,6 +1,4 @@
-import { PDFParse } from "pdf-parse";
-import mammoth from "mammoth";
-import "pdfjs-dist/legacy/build/pdf.worker.mjs";
+import type { PDFParse as PDFParseType } from "pdf-parse";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
@@ -20,7 +18,49 @@ function jsonResponse(body: ParseResponse, status = 200): Response {
   return Response.json(body, { status });
 }
 
+/**
+ * Load the PDF stack lazily, inside the handler, so a missing/broken dependency
+ * can never crash the module at import time (which Vercel turns into an empty
+ * 500 body) — it becomes a readable JSON error instead.
+ *
+ * `pdf-parse` and `pdfjs-dist` are kept in `serverExternalPackages` because the
+ * pdf.js Node build loads its worker (and fonts/cmaps/wasm) from real files on
+ * disk via a runtime dynamic `import()`, which only works when the package is
+ * not bundled. `pdfjs-dist` is therefore also declared as a direct dependency in
+ * package.json and force-included via `outputFileTracingIncludes` in
+ * next.config.ts: an externalized transitive-only dependency can be missing from
+ * the deployed function bundle, which is what produced MODULE_NOT_FOUND there.
+ */
+async function loadPdfParse(): Promise<typeof PDFParseType> {
+  // Side-effect import: pdf.js's Node worker bundle publishes itself on
+  // `globalThis.pdfjsWorker`, which PDFWorker prefers over its own runtime
+  // dynamic import. It also guarantees this file is included in the function
+  // trace. Its failure is non-fatal — pdf.js falls back to importing the worker
+  // relative to its own file.
+  try {
+    await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+  } catch (error) {
+    console.warn("pdf.js worker module could not be preloaded.", error);
+  }
+
+  const { PDFParse } = await import("pdf-parse");
+  return PDFParse;
+}
+
 export async function POST(request: Request): Promise<Response> {
+  try {
+    return await handleParseResume(request);
+  } catch (error) {
+    // Last line of defence: the client always gets JSON, never an empty body.
+    console.error("Unhandled error while parsing an uploaded resume.", error);
+    return jsonResponse(
+      { error: "Something went wrong while reading your resume. Please try again." },
+      500,
+    );
+  }
+}
+
+async function handleParseResume(request: Request): Promise<Response> {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
@@ -77,6 +117,7 @@ export async function POST(request: Request): Promise<Response> {
         return jsonResponse({ error: "This file is not a valid PDF." }, 400);
       }
 
+      const PDFParse = await loadPdfParse();
       const parser = new PDFParse({ data: bytes });
       try {
         const result = await parser.getText();
@@ -89,6 +130,7 @@ export async function POST(request: Request): Promise<Response> {
         return jsonResponse({ error: "This file is not a valid DOCX document." }, 400);
       }
 
+      const mammoth = (await import("mammoth")).default;
       const result = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
       text = result.value;
     }

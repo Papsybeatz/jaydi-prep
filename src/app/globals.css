@@ -26,6 +26,10 @@ body {
   flex-direction: column;
   color: var(--foreground);
   background: var(--background);
+  /* 16px is the browser default, but state it explicitly so every page and
+     component inherits a comfortable base size with a readable line height. */
+  font-size: 16px;
+  line-height: 1.6;
   font-family: Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

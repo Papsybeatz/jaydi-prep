@@ -112,7 +112,23 @@ export default function Home() {
         method: "POST",
         body: formData,
       });
-      const result: ParseResumeResponse = await response.json();
+      // Read the body as text first: a crashed serverless function returns an
+      // empty body, and response.json() would surface that as a confusing
+      // "Unexpected end of JSON input" instead of a usable message.
+      const rawBody = await response.text();
+      const unreadable = () =>
+        new Error(
+          `Upload failed (HTTP ${response.status}). Please paste your resume text below instead.`,
+        );
+      let result: ParseResumeResponse = {};
+      if (!rawBody.trim()) {
+        throw unreadable();
+      }
+      try {
+        result = JSON.parse(rawBody) as ParseResumeResponse;
+      } catch {
+        throw unreadable();
+      }
 
       if (!response.ok || !result.text || !result.fileName) {
         throw new Error(result.error || "We couldn't read this resume file.");
