@@ -16,6 +16,17 @@ const nextConfig = {
       "./node_modules/pdf-parse/package.json",
     ],
   },
+  async headers() {
+    // Ask Vercel not to inject the Toolbar (and its comment/feedback overlay)
+    // into this app. The header is honoured for every route, so the result does
+    // not depend on a per-project dashboard toggle.
+    return [
+      {
+        source: "/(.*)",
+        headers: [{ key: "x-vercel-skip-toolbar", value: "1" }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -1,0 +1,133 @@
+.lecture {
+  color: #1f2a1f;
+  font-size: 16.5px;
+  line-height: 1.72;
+}
+
+.kicker {
+  margin: 0 0 6px;
+  color: #586158;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+.section {
+  margin: 40px 0 14px;
+  padding-top: 18px;
+  border-top: 1px solid #e0e5de;
+  color: #332022;
+  font-size: 22px;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 84px;
+}
+
+.subsection {
+  margin: 26px 0 8px;
+  color: #332022;
+  font-size: 17.5px;
+  line-height: 1.35;
+  scroll-margin-top: 84px;
+}
+
+.lecture p {
+  max-width: 70ch;
+  margin: 0 0 16px;
+}
+
+.lecture strong {
+  font-weight: 680;
+  color: #332022;
+}
+
+.lecture code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f0f2ee;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.list {
+  max-width: 70ch;
+  margin: 0 0 18px;
+  padding-left: 22px;
+}
+
+.list li {
+  margin: 0 0 8px;
+  padding-left: 2px;
+}
+
+.list li:last-child {
+  margin-bottom: 0;
+}
+
+.list li::marker {
+  color: #7c8779;
+}
+
+.tableWrap {
+  max-width: 100%;
+  margin: 20px 0 24px;
+  overflow-x: auto;
+  border: 1px solid #e0e5de;
+  border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e0e5de;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  background: #f6f8f5;
+  color: #332022;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rule {
+  margin: 26px 0;
+  border: 0;
+  border-top: 1px solid #e0e5de;
+}
+
+@media (max-width: 600px) {
+  .lecture {
+    font-size: 16px;
+    line-height: 1.7;
+  }
+
+  .section {
+    margin-top: 32px;
+    padding-top: 15px;
+    font-size: 20px;
+  }
+
+  .subsection {
+    font-size: 17px;
+  }
+
+  .table {
+    min-width: 520px;
+    font-size: 14px;
+  }
+}

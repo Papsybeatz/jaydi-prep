@@ -1,0 +1,114 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid #e0e5de;
+  background: rgba(251, 251, 249, 0.94);
+  backdrop-filter: blur(8px);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 1000px;
+  height: 60px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  color: #332022;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -1.2px;
+  line-height: 1;
+}
+
+.brandMark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9px;
+  background: #f0e8e9;
+  color: #9a2638;
+}
+
+.brandWord {
+  display: inline-block;
+}
+
+.brandDot {
+  color: #b88955;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.navLink {
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: #586158;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.navLink:hover {
+  background: #f4efef;
+  color: #7d1f2e;
+}
+
+.navLinkActive {
+  background: #f6eeee;
+  color: #9a2638;
+  font-weight: 650;
+}
+
+.navLink:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid #9a2638;
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .inner {
+    gap: 8px;
+    height: 56px;
+    padding: 0 14px;
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 21px;
+    letter-spacing: -1px;
+  }
+
+  .brandMark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+
+  .nav {
+    gap: 0;
+  }
+
+  .navLink {
+    padding: 6px 7px;
+    font-size: 13px;
+  }
+}

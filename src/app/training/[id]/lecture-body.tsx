@@ -1,23 +1,27 @@
 import type { ReactNode } from "react";
+import { parseLectureHeadings } from "@/lib/lecture";
+import styles from "./lecture-body.module.css";
 
 /**
- * Minimal markdown renderer for the assembled lecture.
+ * Hand-rolled markdown renderer for the assembled lecture.
  *
- * The lecture is generated as plain-ish markdown (headings, bullets, numbered
- * lists, occasional tables). Rendering it as real elements keeps it readable
- * instead of dumping a wall of preformatted text. Tables are rendered as
- * monospaced text, which is acceptable for this content and avoids a table
- * parser.
+ * The generated lecture is plain-ish markdown: numbered section headings,
+ * paragraphs, bullet and ordered lists, bold/code inline spans, and the
+ * occasional pipe table. We render those as real elements (and real tables)
+ * rather than a wall of <pre> text. No markdown dependency is used.
  */
 
-const HEADING = /^(#{1,6})\s+(.*)$/;
-const BULLET = /^[-*]\s+(.*)$/;
+const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
+const BULLET = /^[-*+]\s+(.*)$/;
 const NUMBERED = /^(\d+)[.)]\s+(.*)$/;
 const RULE = /^-{3,}$/;
 const TABLE_ROW = /^\|/;
+const TABLE_DIVIDER = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
 
 function inline(text: string, keyPrefix: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+  const parts = text
+    .split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g)
+    .filter(Boolean);
   return parts.map((part, index) => {
     const key = `${keyPrefix}-${index}`;
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
@@ -26,24 +30,29 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       return <code key={key}>{part.slice(1, -1)}</code>;
     }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={key}>{part.slice(1, -1)}</em>;
+    }
     return <span key={key}>{part}</span>;
   });
 }
 
-function headingStyle(level: number) {
-  if (level <= 2) {
-    return { fontSize: 23, lineHeight: 1.3, margin: "30px 0 10px" };
-  }
-  if (level === 3) {
-    return { fontSize: 19, lineHeight: 1.35, margin: "22px 0 8px" };
-  }
-  return { fontSize: 17, lineHeight: 1.4, margin: "18px 0 6px" };
+function splitRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
 }
 
 export default function LectureBody({ lectureText }: { lectureText: string }) {
   const lines = lectureText.replace(/\r\n/g, "\n").split("\n");
-  const blocks: ReactNode[] = [];
+  const headingsByLine = new Map(
+    parseLectureHeadings(lectureText).map((heading) => [heading.line, heading]),
+  );
 
+  const blocks: ReactNode[] = [];
   let paragraph: string[] = [];
   let bullets: string[] = [];
   let numbered: string[] = [];
@@ -54,69 +63,96 @@ export default function LectureBody({ lectureText }: { lectureText: string }) {
       return;
     }
     const text = paragraph.join(" ");
+    // A single short all-caps line at the very top is the lecture's kicker
+    // ("ROLE EMBODIMENT LECTURE"), not body copy.
+    const isKicker =
+      blocks.length === 0 &&
+      paragraph.length === 1 &&
+      /^[A-Z0-9 &/'’,.-]{4,70}$/.test(text) &&
+      /[A-Z]/.test(text) &&
+      text === text.toUpperCase();
     blocks.push(
-      <p key={`p-${blocks.length}`} style={{ margin: "0 0 14px" }}>
+      <p
+        key={`p-${blocks.length}`}
+        className={isKicker ? styles.kicker : undefined}
+      >
         {inline(text, `p-${blocks.length}`)}
       </p>,
     );
     paragraph = [];
   };
+
   const flushBullets = () => {
     if (bullets.length === 0) {
       return;
     }
     const items = bullets;
     blocks.push(
-      <ul key={`ul-${blocks.length}`} style={{ margin: "0 0 16px", paddingLeft: 24 }}>
+      <ul key={`ul-${blocks.length}`} className={styles.list}>
         {items.map((item, index) => (
-          <li key={index} style={{ marginBottom: 6 }}>
-            {inline(item, `ul-${blocks.length}-${index}`)}
-          </li>
+          <li key={index}>{inline(item, `ul-${blocks.length}-${index}`)}</li>
         ))}
       </ul>,
     );
     bullets = [];
   };
+
   const flushNumbered = () => {
     if (numbered.length === 0) {
       return;
     }
     const items = numbered;
     blocks.push(
-      <ol key={`ol-${blocks.length}`} style={{ margin: "0 0 16px", paddingLeft: 24 }}>
+      <ol key={`ol-${blocks.length}`} className={styles.list}>
         {items.map((item, index) => (
-          <li key={index} style={{ marginBottom: 6 }}>
-            {inline(item, `ol-${blocks.length}-${index}`)}
-          </li>
+          <li key={index}>{inline(item, `ol-${blocks.length}-${index}`)}</li>
         ))}
       </ol>,
     );
     numbered = [];
   };
+
   const flushTable = () => {
     if (table.length === 0) {
       return;
     }
-    blocks.push(
-      <pre
-        key={`table-${blocks.length}`}
-        style={{
-          margin: "0 0 16px",
-          padding: "10px 12px",
-          overflowX: "auto",
-          border: "1px solid #e7dfe0",
-          borderRadius: 8,
-          background: "#fafbf8",
-          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-          fontSize: 14,
-          lineHeight: 1.6,
-        }}
-      >
-        {table.join("\n")}
-      </pre>,
-    );
+    const rows = table;
     table = [];
+
+    const bodyRows = rows.filter(
+      (_, index) => index === 0 || !TABLE_DIVIDER.test(rows[index].trim()),
+    );
+    const header = splitRow(bodyRows[0]);
+    const rest = bodyRows.slice(1);
+
+    blocks.push(
+      <div key={`table-${blocks.length}`} className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              {header.map((cell, index) => (
+                <th key={index} scope="col">
+                  {inline(cell, `th-${blocks.length}-${index}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rest.map((row, rowIndex) => (
+              <tr key={rowIndex}>
+                {splitRow(row).map((cell, cellIndex) => (
+                  <td key={cellIndex}>
+                    {inline(cell, `td-${blocks.length}-${rowIndex}-${cellIndex}`)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>,
+    );
   };
+
   const flushAll = () => {
     flushParagraph();
     flushBullets();
@@ -124,39 +160,58 @@ export default function LectureBody({ lectureText }: { lectureText: string }) {
     flushTable();
   };
 
-  for (const rawLine of lines) {
+  lines.forEach((rawLine, lineIndex) => {
     const line = rawLine.trimEnd();
 
     if (!line.trim()) {
       flushAll();
-      continue;
+      return;
     }
 
-    const heading = line.match(HEADING);
+    const heading = headingsByLine.get(lineIndex);
     if (heading) {
       flushAll();
-      const level = heading[1].length;
-      const content = inline(heading[2], `h-${blocks.length}`);
-      const style = headingStyle(level);
+      const content = inline(heading.title, `h-${blocks.length}`);
+      if (heading.level <= 2) {
+        blocks.push(
+          <h2 key={`h-${blocks.length}`} id={heading.id} className={styles.section}>
+            {content}
+          </h2>,
+        );
+      } else {
+        blocks.push(
+          <h3 key={`h-${blocks.length}`} id={heading.id} className={styles.subsection}>
+            {content}
+          </h3>,
+        );
+      }
+      return;
+    }
+
+    // A markdown heading the section parser did not treat as a numbered
+    // section (no number in the text) still deserves heading markup.
+    const markdownHeading = line.match(HEADING);
+    if (markdownHeading) {
+      flushAll();
+      const content = inline(markdownHeading[2], `h-${blocks.length}`);
       blocks.push(
-        level <= 2 ? (
-          <h2 key={`h-${blocks.length}`} style={style}>{content}</h2>
+        markdownHeading[1].length <= 2 ? (
+          <h2 key={`h-${blocks.length}`} className={styles.section}>
+            {content}
+          </h2>
         ) : (
-          <h3 key={`h-${blocks.length}`} style={style}>{content}</h3>
+          <h3 key={`h-${blocks.length}`} className={styles.subsection}>
+            {content}
+          </h3>
         ),
       );
-      continue;
+      return;
     }
 
     if (RULE.test(line.trim())) {
       flushAll();
-      blocks.push(
-        <hr
-          key={`hr-${blocks.length}`}
-          style={{ margin: "26px 0", border: 0, borderTop: "1px solid #e7dfe0" }}
-        />,
-      );
-      continue;
+      blocks.push(<hr key={`hr-${blocks.length}`} className={styles.rule} />);
+      return;
     }
 
     if (TABLE_ROW.test(line.trim())) {
@@ -164,7 +219,7 @@ export default function LectureBody({ lectureText }: { lectureText: string }) {
       flushBullets();
       flushNumbered();
       table.push(line.trim());
-      continue;
+      return;
     }
 
     const bullet = line.match(BULLET);
@@ -173,7 +228,7 @@ export default function LectureBody({ lectureText }: { lectureText: string }) {
       flushNumbered();
       flushTable();
       bullets.push(bullet[1]);
-      continue;
+      return;
     }
 
     const ordered = line.match(NUMBERED);
@@ -182,16 +237,16 @@ export default function LectureBody({ lectureText }: { lectureText: string }) {
       flushBullets();
       flushTable();
       numbered.push(ordered[2]);
-      continue;
+      return;
     }
 
     flushBullets();
     flushNumbered();
     flushTable();
     paragraph.push(line.trim());
-  }
+  });
 
   flushAll();
 
-  return <div>{blocks}</div>;
+  return <div className={styles.lecture}>{blocks}</div>;
 }

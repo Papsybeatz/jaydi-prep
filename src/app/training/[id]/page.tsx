@@ -3,12 +3,17 @@ import { notFound, redirect } from "next/navigation";
 import AudioLocked from "@/app/training/[id]/audio-locked";
 import ContinueGenerating from "@/app/training/[id]/continue-generating";
 import LectureBody from "@/app/training/[id]/lecture-body";
+import SiteHeader from "@/components/site-header";
+import TrainingContents from "@/components/training-contents";
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
 import { getTraining } from "@/lib/db/trainings";
 import { getAudioCredits } from "@/lib/db/purchases";
+import { getJobTitle } from "@/lib/jobTitle";
+import { parseLectureHeadings } from "@/lib/lecture";
 import { createTrainingAudioUrl } from "@/lib/storage/trainingAudio";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
+import styles from "./training.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -83,58 +88,89 @@ export default async function TrainingPage({
     }
   }
 
+  const jobTitle = getJobTitle(training.jobDescription);
+  const headings = hasLecture ? parseLectureHeadings(training.lectureText) : [];
+  const contents = headings.filter((heading) => heading.inContents);
+
   return (
-    <main style={{ maxWidth: 900, margin: "0 auto", padding: "48px 24px" }}>
-      <p><Link href="/history">← Training history</Link></p>
-      <h1 style={{ margin: "24px 0 8px" }}>Interview training</h1>
-      <p style={{ color: "#586158", marginBottom: 28, fontSize: 16 }}>
-        Created {new Date(training.createdAt).toLocaleString()}
-      </p>
+    <>
+      <SiteHeader current="new" />
+      <main className={styles.page}>
+        <div className={styles.actions}>
+          <Link className={styles.primaryAction} href="/">
+            <span aria-hidden="true">←</span> Back to home
+          </Link>
+          <Link className={styles.secondaryAction} href="/history">
+            Training history
+          </Link>
+        </div>
 
-      {audioUrl ? (
-        <section aria-label="Audio training" style={{ marginBottom: 32 }}>
-          <audio controls preload="metadata" src={audioUrl}>
-            Your browser does not support audio playback.
-          </audio>
-          <p style={{ marginTop: 10 }}>
-            <a
-              download="jaydi-training.mp3"
-              href={audioUrl}
-              style={{ textDecoration: "underline" }}
-            >
-              Download audio
-            </a>
+        <header className={styles.hero}>
+          <p className={styles.eyebrow}>Interview training</p>
+          <h1 className={styles.title}>{jobTitle}</h1>
+          <p className={styles.meta}>
+            Created{" "}
+            <time dateTime={new Date(training.createdAt).toISOString()}>
+              {new Date(training.createdAt).toLocaleString()}
+            </time>
           </p>
-        </section>
-      ) : hasLecture ? (
-        <AudioLocked
-          trainingId={training.id}
-          lectureText={training.lectureText}
-          credits={credits}
-        />
-      ) : null}
+        </header>
 
-      {hasLecture ? (
-        <article style={{ fontSize: 17, lineHeight: 1.7 }}>
-          <LectureBody lectureText={training.lectureText} />
-        </article>
-      ) : (
-        <ContinueGenerating trainingId={training.id} missing={missingSections} />
-      )}
+        <TrainingContents headings={contents} />
 
-      {hasLecture && missingSections.length > 0 && (
-        <>
-          <p style={{ color: "#586158", margin: "26px 0 10px" }}>
-            {missingSections.length} of {LECTURE_SECTIONS.length} sections are still
-            to be written.
-          </p>
-          <ContinueGenerating
-            trainingId={training.id}
-            missing={missingSections}
-            compact
-          />
-        </>
-      )}
-    </main>
+        {audioUrl ? (
+          <section aria-label="Audio training" className={styles.audioPanel}>
+            <p className={styles.audioLabel}>Audio narration</p>
+            <audio controls preload="metadata" src={audioUrl}>
+              Your browser does not support audio playback.
+            </audio>
+            <p className={styles.audioDownload}>
+              <a download="jaydi-training.mp3" href={audioUrl}>
+                Download audio
+              </a>
+            </p>
+          </section>
+        ) : hasLecture ? (
+          <div className={styles.audioSlot}>
+            <AudioLocked
+              trainingId={training.id}
+              lectureText={training.lectureText}
+              credits={credits}
+            />
+          </div>
+        ) : null}
+
+        {hasLecture ? (
+          <article className={styles.lecture} aria-label="Interview training lecture">
+            <LectureBody lectureText={training.lectureText} />
+          </article>
+        ) : (
+          <ContinueGenerating trainingId={training.id} missing={missingSections} />
+        )}
+
+        {hasLecture && missingSections.length > 0 && (
+          <>
+            <p className={styles.progressNote}>
+              {missingSections.length} of {LECTURE_SECTIONS.length} sections are still
+              to be written.
+            </p>
+            <ContinueGenerating
+              trainingId={training.id}
+              missing={missingSections}
+              compact
+            />
+          </>
+        )}
+
+        <footer className={styles.pageFooter}>
+          <Link className={styles.footerLink} href="/">
+            Start a new training →
+          </Link>
+          <Link className={styles.footerLink} href="/history">
+            All trainings
+          </Link>
+        </footer>
+      </main>
+    </>
   );
 }
