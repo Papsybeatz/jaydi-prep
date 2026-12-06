@@ -163,7 +163,19 @@ export default function Home() {
           jobDescription: form.get("jobDescription"),
         }),
       });
-      const result: TrainResponse = await response.json();
+      // Read as text first: a platform-level failure returns an HTML/text body,
+      // and response.json() would surface as "Unexpected token 'A'".
+      const raw = await response.text();
+      let result: TrainResponse;
+      try {
+        result = JSON.parse(raw) as TrainResponse;
+      } catch {
+        throw new Error(
+          response.status === 504 || response.status === 500
+            ? `The lecture took too long to generate (HTTP ${response.status}). Please try again — a shorter job description finishes faster.`
+            : `Failed to generate training (HTTP ${response.status}). Please try again.`,
+        );
+      }
 
       if (!response.ok || !result.id) {
         throw new Error(result.error || "Failed to generate training.");

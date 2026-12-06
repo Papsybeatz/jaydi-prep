@@ -12,8 +12,11 @@ export class LectureGenerationError extends Error {
   }
 }
 
-const CHAT_TIMEOUT_MS = 90_000;
-const MAX_LECTURE_TOKENS = 4000;
+// Must stay under the route's maxDuration (60s) so this abort fires first and
+// the user gets a readable JSON error instead of Vercel's plain-text 500 page.
+const CHAT_TIMEOUT_MS = 55_000;
+// ~1500 words. Large enough for every section, small enough to finish in budget.
+const MAX_LECTURE_TOKENS = 2200;
 
 const SYSTEM_PROMPT =
   "You are a role embodiment coach. Generate a structured lecture with sections: Understanding the role, Resume vs role, Skill gaps, How to think like this role, How to speak like this role, Interview strategy, Embodiment exercises. Return plain text.";

@@ -6,9 +6,10 @@ import {
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
-// Generating the lecture alone is fast; narration happens later, on its own
-// request, so this route does not need a long function budget.
-export const maxDuration = 30;
+// A full lecture is a few thousand output tokens, which regularly exceeds 30s
+// on a strong model. 60s is the Hobby ceiling; exceeding the function budget
+// makes Vercel return a plain-text error page instead of our JSON.
+export const maxDuration = 60;
 
 type TrainResponse = { id: string; lectureText: string } | { error: string };
 
