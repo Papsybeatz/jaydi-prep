@@ -6,6 +6,8 @@ export type Training = {
   resume: string;
   jobDescription: string;
   lectureText: string;
+  /** Section bodies keyed by section id; null on rows created before sectional generation. */
+  sections: Record<string, string> | null;
   audioPath: string;
   createdAt: string;
 };
@@ -14,6 +16,7 @@ export type NewTraining = {
   resume: string;
   jobDescription: string;
   lectureText: string;
+  sections?: Record<string, string> | null;
   audioPath: string;
 };
 
@@ -24,7 +27,7 @@ export async function saveTraining(
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("trainings")
-    .insert({ ...training, user_id: userId })
+    .insert({ ...training, sections: training.sections ?? null, user_id: userId })
     .select("*")
     .single();
 
@@ -36,6 +39,24 @@ export async function saveTraining(
   }
 
   return data;
+}
+
+export async function setTrainingSections(
+  id: string,
+  userId: string,
+  sections: Record<string, string>,
+  lectureText: string,
+): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("trainings")
+    .update({ sections, lectureText })
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw error;
+  }
 }
 
 export async function setTrainingAudioPath(

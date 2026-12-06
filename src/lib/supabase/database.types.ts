@@ -4,6 +4,7 @@ export type TrainingRow = {
   resume: string;
   jobDescription: string;
   lectureText: string;
+  sections: Record<string, string> | null;
   audioPath: string;
   createdAt: string;
 };
@@ -27,9 +28,10 @@ export type Database = {
     Tables: {
       trainings: {
         Row: TrainingRow;
-        Insert: Omit<TrainingRow, "id" | "createdAt"> & {
+        Insert: Omit<TrainingRow, "id" | "createdAt" | "sections"> & {
           id?: string;
           createdAt?: string;
+          sections?: Record<string, string> | null;
         };
         Update: Partial<Omit<TrainingRow, "id">>;
         Relationships: [];

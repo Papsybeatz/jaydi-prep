@@ -941,6 +941,59 @@
   line-height: 1.55;
 }
 
+.generationProgress {
+  display: grid;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid #eadedf;
+  border-radius: 8px;
+  background: #fafbf8;
+}
+
+.generationProgress p {
+  margin: 0;
+  color: #5c4649;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.progressTrack {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #efe4e5;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--red);
+  transition: width 300ms ease;
+}
+
+.retryButton {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid #d9b9bd;
+  border-radius: 8px;
+  background: #fff;
+  color: #8b2333;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.retryButton:hover:not(:disabled) {
+  background: #fbf3f4;
+}
+
+.retryButton:disabled {
+  cursor: wait;
+  opacity: 0.66;
+}
+
 .submitRow {
   display: flex;
   align-items: center;

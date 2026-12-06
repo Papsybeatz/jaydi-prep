@@ -1,14 +1,10 @@
 import { saveTraining } from "@/lib/db/trainings";
-import {
-  LectureConfigurationError,
-  LectureGenerationError,
-} from "@/lib/ai/generateLecture";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
-// A full lecture is a few thousand output tokens, which regularly exceeds 30s
-// on a strong model. 60s is the Hobby ceiling; exceeding the function budget
-// makes Vercel return a plain-text error page instead of our JSON.
+// Creating a training is now just a database insert: the lecture is written
+// section by section by /api/train/[id]/section, which each get their own
+// function invocation and their own 60s budget.
 export const maxDuration = 60;
 
 type TrainResponse = { id: string; lectureText: string } | { error: string };
@@ -54,22 +50,9 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const { generateLecture } = await import("@/lib/ai/generateLecture");
-  let lectureText: string;
-  try {
-    lectureText = await generateLecture(resume.trim(), jobDescription.trim());
-  } catch (error) {
-    if (error instanceof LectureConfigurationError) {
-      return jsonResponse({ error: error.message }, 503);
-    }
-    if (error instanceof LectureGenerationError) {
-      console.error("Lecture generation failed.", error);
-      return jsonResponse({ error: error.message }, 502);
-    }
-    console.error("Unexpected lecture generation failure.", error);
-    return jsonResponse({ error: "Failed to generate training." }, 500);
-  }
-
+  // Sections are generated one at a time by the client calling
+  // /api/train/[id]/section, so this route never waits on the LLM provider.
+  // lectureText starts empty and is assembled as sections arrive.
   // Creating a training never spends a credit. Narration is a separate,
   // deliberate action on /training/[id], so "N narrations" means N of your
   // choice rather than "the next N you happen to create".
@@ -78,13 +61,14 @@ export async function POST(request: Request): Promise<Response> {
       {
         resume: resume.trim(),
         jobDescription: jobDescription.trim(),
-        lectureText,
+        lectureText: "",
+        sections: {},
         audioPath: "",
       },
       user.id,
     );
 
-    return jsonResponse({ id: training.id, lectureText });
+    return jsonResponse({ id: training.id, lectureText: training.lectureText });
   } catch (error) {
     if (error instanceof SupabaseConfigurationError) {
       return jsonResponse({ error: error.message }, 503);

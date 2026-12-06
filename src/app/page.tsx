@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import AccountControls from "@/app/auth/account-controls";
+import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
+import { runSectionLoop } from "@/lib/ai/sectionLoop";
 import { LEGAL } from "@/lib/legal";
 import styles from "./page.module.css";
 
@@ -84,6 +86,12 @@ export default function Home() {
   const [uploadError, setUploadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [trainingId, setTrainingId] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ index: number; title: string } | null>(null);
+  const [failedSection, setFailedSection] = useState<{
+    index: number;
+    title: string;
+  } | null>(null);
   const [coachNoteIndex, setCoachNoteIndex] = useState(0);
   const coachNote = coachNotes[coachNoteIndex];
 
@@ -148,9 +156,61 @@ export default function Home() {
     }
   }
 
+  /**
+   * Write the lecture one section at a time. Each request is its own serverless
+   * invocation, so no single call has to fit the whole lecture into a timeout
+   * or a token budget. Sections already saved stay saved if one fails, and the
+   * retry resumes from the failed section.
+   */
+  async function generateSections(id: string, startIndex: number) {
+    const outcome = await runSectionLoop({
+      startIndex,
+      onProgress: (section, index) => setProgress({ index, title: section.title }),
+      generateSection: async (section) => {
+        const response = await fetch(`/api/train/${id}/section`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sectionId: section.id }),
+        });
+        const raw = await response.text();
+        let result: { error?: string } = {};
+        try {
+          result = JSON.parse(raw) as { error?: string };
+        } catch {
+          throw new Error(
+            `the server returned an unreadable response (HTTP ${response.status})`,
+          );
+        }
+        if (!response.ok) {
+          throw new Error(
+            result.error || `the section request failed (HTTP ${response.status})`,
+          );
+        }
+      },
+    });
+
+    setProgress(null);
+
+    if (!outcome.ok) {
+      const message =
+        outcome.error instanceof Error ? outcome.error.message : "something went wrong";
+      setFailedSection({ index: outcome.index, title: outcome.section.title });
+      setError(
+        `Section ${outcome.index + 1} of ${LECTURE_SECTIONS.length} ("${outcome.section.title}") didn't finish: ${message}. ` +
+          `Sections 1-${outcome.index} are saved — retry from section ${outcome.index + 1} whenever you're ready.`,
+      );
+      setIsSubmitting(false);
+      return;
+    }
+
+    router.push(`/training/${id}`);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setFailedSection(null);
+    setProgress(null);
     setIsSubmitting(true);
 
     const form = new FormData(event.currentTarget);
@@ -172,25 +232,36 @@ export default function Home() {
       } catch {
         throw new Error(
           response.status === 504 || response.status === 500
-            ? `The lecture took too long to generate (HTTP ${response.status}). Please try again — a shorter job description finishes faster.`
-            : `Failed to generate training (HTTP ${response.status}). Please try again.`,
+            ? `Your training could not be created (HTTP ${response.status}). Please try again — a shorter job description finishes faster.`
+            : `Failed to create your training (HTTP ${response.status}). Please try again.`,
         );
       }
 
       if (!response.ok || !result.id) {
-        throw new Error(result.error || "Failed to generate training.");
+        throw new Error(result.error || "Failed to create your training.");
       }
 
-      router.push(`/training/${result.id}`);
+      setTrainingId(result.id);
+      await generateSections(result.id, 0);
     } catch (submissionError) {
       setError(
         submissionError instanceof Error
           ? submissionError.message
-          : "Failed to generate training.",
+          : "Failed to create your training.",
       );
-    } finally {
       setIsSubmitting(false);
     }
+  }
+
+  async function retryFailedSection() {
+    if (!trainingId || !failedSection) {
+      return;
+    }
+    const startIndex = failedSection.index;
+    setError("");
+    setFailedSection(null);
+    setIsSubmitting(true);
+    await generateSections(trainingId, startIndex);
   }
 
   function changeCoachNote(direction: number) {
@@ -398,6 +469,24 @@ export default function Home() {
                 />
               </section>
 
+              {progress && (
+                <div className={styles.generationProgress} role="status" aria-live="polite">
+                  <p>
+                    Writing section {progress.index + 1} of {LECTURE_SECTIONS.length} —{" "}
+                    {progress.title}…
+                  </p>
+                  <div className={styles.progressTrack} aria-hidden="true">
+                    <div
+                      className={styles.progressFill}
+                      style={{
+                        width: `${Math.round(
+                          (progress.index / LECTURE_SECTIONS.length) * 100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
               {error && (
                 <p className={styles.error} role="alert">
                   {error}{" "}
@@ -406,11 +495,25 @@ export default function Home() {
                   )}
                 </p>
               )}
+              {failedSection && trainingId && (
+                <button
+                  type="button"
+                  className={styles.retryButton}
+                  onClick={retryFailedSection}
+                  disabled={isSubmitting}
+                >
+                  Retry section {failedSection.index + 1} — {failedSection.title}
+                </button>
+              )}
               <div className={styles.submitRow}>
                 <p><Icon name="lock" size={15} /> Your details shape your training.</p>
                 <button className={styles.submit} disabled={isSubmitting || isParsing} type="submit">
                   <Icon name="spark" size={17} />
-                  {isSubmitting ? "Building your training…" : "Generate training"}
+                  {isSubmitting
+                    ? progress
+                      ? `Writing section ${progress.index + 1} of ${LECTURE_SECTIONS.length}…`
+                      : "Getting your training ready…"
+                    : "Generate training"}
                   {!isSubmitting && <Icon name="arrow" size={17} />}
                 </button>
               </div>

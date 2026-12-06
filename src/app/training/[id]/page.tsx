@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AudioLocked from "@/app/training/[id]/audio-locked";
+import ContinueGenerating from "@/app/training/[id]/continue-generating";
+import LectureBody from "@/app/training/[id]/lecture-body";
+import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
 import { getTraining } from "@/lib/db/trainings";
 import { getAudioCredits } from "@/lib/db/purchases";
 import { createTrainingAudioUrl } from "@/lib/storage/trainingAudio";
@@ -56,12 +59,23 @@ export default async function TrainingPage({
     notFound();
   }
 
+  const hasLecture = training.lectureText.trim().length > 0;
+  // Rows created before sectional generation have a complete lectureText and no
+  // per-section data, so they must not be treated as unfinished.
+  const storedSections = training.sections ?? {};
+  const legacyComplete = !training.sections && hasLecture;
+  const missingSections = legacyComplete
+    ? []
+    : LECTURE_SECTIONS.filter((section) => !storedSections[section.id]?.trim()).map(
+        (section) => ({ id: section.id, title: section.title }),
+      );
+
   const audioUrl = training.audioPath
     ? await createTrainingAudioUrl(training.audioPath)
     : null;
 
   let credits = 0;
-  if (!audioUrl) {
+  if (!audioUrl && hasLecture) {
     try {
       credits = await getAudioCredits();
     } catch (error) {
@@ -92,17 +106,35 @@ export default async function TrainingPage({
             </a>
           </p>
         </section>
-      ) : (
+      ) : hasLecture ? (
         <AudioLocked
           trainingId={training.id}
           lectureText={training.lectureText}
           credits={credits}
         />
+      ) : null}
+
+      {hasLecture ? (
+        <article style={{ fontSize: 17, lineHeight: 1.7 }}>
+          <LectureBody lectureText={training.lectureText} />
+        </article>
+      ) : (
+        <ContinueGenerating trainingId={training.id} missing={missingSections} />
       )}
 
-      <article style={{ fontSize: 17, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
-        {training.lectureText}
-      </article>
+      {hasLecture && missingSections.length > 0 && (
+        <>
+          <p style={{ color: "#586158", margin: "26px 0 10px" }}>
+            {missingSections.length} of {LECTURE_SECTIONS.length} sections are still
+            to be written.
+          </p>
+          <ContinueGenerating
+            trainingId={training.id}
+            missing={missingSections}
+            compact
+          />
+        </>
+      )}
     </main>
   );
 }

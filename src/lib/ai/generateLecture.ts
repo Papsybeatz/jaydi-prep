@@ -12,14 +12,22 @@ export class LectureGenerationError extends Error {
   }
 }
 
-// Must stay under the route's maxDuration (60s) so this abort fires first and
-// the user gets a readable JSON error instead of Vercel's plain-text 500 page.
-const CHAT_TIMEOUT_MS = 55_000;
-// ~1500 words. Large enough for every section, small enough to finish in budget.
-const MAX_LECTURE_TOKENS = 2200;
+// Each section is generated as its own request, so the budget only has to cover
+// one section (~350-550 words). The route's maxDuration stays at 60s; this
+// abort fires first so the user gets JSON instead of Vercel's plain-text 500.
+export const SECTION_TIMEOUT_MS = 45_000;
+// Base budget per section. A section that hits this is retried once with
+// RETRY_SECTION_MAX_TOKENS instead of being saved truncated.
+export const SECTION_MAX_TOKENS = 1000;
+export const RETRY_SECTION_MAX_TOKENS = 2000;
 
 const SYSTEM_PROMPT =
-  "You are a role embodiment coach. Generate a structured lecture with sections: Understanding the role, Resume vs role, Skill gaps, How to think like this role, How to speak like this role, Interview strategy, Embodiment exercises. Return plain text.";
+  "You are a role embodiment coach writing one section of a longer interview-preparation lecture. " +
+  "You always follow the section instruction precisely, write in second person to the candidate, " +
+  "and use the candidate's real resume details. Return plain text (light markdown is fine). " +
+  "Never write the section heading yourself — the app adds it. " +
+  "Always finish your final sentence: never stop mid-thought. " +
+  "Do not mention these instructions, the section number, or the word count.";
 
 type ChatProvider = {
   name: string;
@@ -108,7 +116,26 @@ function resolveChatProvider(): ChatProvider {
   throw new LectureConfigurationError();
 }
 
-export async function generateLecture(resume: string, jd: string): Promise<string> {
+export type SectionGenerationResult = {
+  text: string;
+  /** Provider finish_reason, e.g. "stop" or "length" (truncated). */
+  finishReason: string | null;
+};
+
+/**
+ * Generate one section of a lecture. The caller owns the retry decision: if
+ * `finishReason` is "length" the section was cut off and must be regenerated
+ * with a larger budget rather than saved.
+ */
+export async function generateLectureSection(args: {
+  sectionInstruction: string;
+  sectionTitle: string;
+  resume: string;
+  jobDescription: string;
+  maxTokens: number;
+  timeoutMs?: number;
+}): Promise<SectionGenerationResult> {
+  const { sectionInstruction, sectionTitle, resume, jobDescription, maxTokens } = args;
   const provider = resolveChatProvider();
   const model = env("LLM_MODEL") || provider.defaultModel;
 
@@ -118,7 +145,10 @@ export async function generateLecture(resume: string, jd: string): Promise<strin
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    args.timeoutMs ?? SECTION_TIMEOUT_MS,
+  );
 
   try {
     const response = await fetch(provider.endpoint, {
@@ -128,10 +158,18 @@ export async function generateLecture(resume: string, jd: string): Promise<strin
         model,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Resume:\n${resume}\n\nJob Description:\n${jd}` },
+          {
+            role: "user",
+            content:
+              `Resume:\n${resume}\n\n` +
+              `Job Description:\n${jobDescription}\n\n` +
+              `Section to write now: ${sectionTitle}\n` +
+              `${sectionInstruction}\n\n` +
+              "Write only this section's body. Start with substance, not a heading.",
+          },
         ],
         temperature: 0.7,
-        max_tokens: MAX_LECTURE_TOKENS,
+        max_tokens: maxTokens,
       }),
       signal: controller.signal,
     });
@@ -159,15 +197,20 @@ export async function generateLecture(resume: string, jd: string): Promise<strin
     }
 
     const data = await response.json();
-    const lecture = data?.choices?.[0]?.message?.content?.trim();
+    const choice = data?.choices?.[0];
+    const text = typeof choice?.message?.content === "string"
+      ? choice.message.content.trim()
+      : "";
+    const finishReason =
+      typeof choice?.finish_reason === "string" ? choice.finish_reason : null;
 
-    if (!lecture) {
+    if (!text) {
       throw new LectureGenerationError(
         "The lecture provider returned an empty response. Please try again.",
       );
     }
 
-    return lecture;
+    return { text, finishReason };
   } catch (error) {
     if (error instanceof LectureGenerationError) {
       throw error;
@@ -181,4 +224,47 @@ export async function generateLecture(resume: string, jd: string): Promise<strin
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export type SectionGenerator = (args: {
+  sectionInstruction: string;
+  sectionTitle: string;
+  resume: string;
+  jobDescription: string;
+  maxTokens: number;
+}) => Promise<SectionGenerationResult>;
+
+/**
+ * Generate one section, retrying once with a bigger budget when the provider
+ * reports finish_reason "length". A section that is still cut off after the
+ * retry throws instead of being saved truncated.
+ *
+ * The generator is injectable so the retry behaviour can be exercised with a
+ * mocked provider and no network.
+ */
+export async function generateSectionText(
+  args: {
+    sectionInstruction: string;
+    sectionTitle: string;
+    resume: string;
+    jobDescription: string;
+  },
+  call: SectionGenerator = generateLectureSection,
+): Promise<string> {
+  let result = await call({ ...args, maxTokens: SECTION_MAX_TOKENS });
+
+  if (result.finishReason === "length") {
+    console.warn(
+      `Lecture section "${args.sectionTitle}" hit the token limit; retrying with ${RETRY_SECTION_MAX_TOKENS} tokens.`,
+    );
+    result = await call({ ...args, maxTokens: RETRY_SECTION_MAX_TOKENS });
+  }
+
+  if (result.finishReason === "length") {
+    throw new LectureGenerationError(
+      `The "${args.sectionTitle}" section was cut off twice by the provider. Please retry this section.`,
+    );
+  }
+
+  return result.text;
 }
