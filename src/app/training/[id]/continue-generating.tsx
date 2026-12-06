@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { requestSection } from "@/lib/ai/sectionLoop";
 
 type MissingSection = { id: string; title: string };
 
@@ -15,16 +16,28 @@ export default function ContinueGenerating({
   trainingId,
   missing,
   compact = false,
+  initialFailedSectionId,
+  initialError,
 }: {
   trainingId: string;
   missing: MissingSection[];
   compact?: boolean;
+  /** Set when a regeneration stopped partway, so the retry starts there. */
+  initialFailedSectionId?: string;
+  /** Why that regeneration stopped, shown until the retry is clicked. */
+  initialError?: string;
 }) {
   const router = useRouter();
   const [isRunning, setIsRunning] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [failedIndex, setFailedIndex] = useState<number | null>(null);
+  const [error, setError] = useState(initialError ?? "");
+  const [failedIndex, setFailedIndex] = useState<number | null>(() => {
+    if (!initialFailedSectionId) {
+      return null;
+    }
+    const index = missing.findIndex((section) => section.id === initialFailedSectionId);
+    return index === -1 ? null : index;
+  });
 
   async function run(fromIndex: number) {
     setIsRunning(true);
@@ -36,21 +49,7 @@ export default function ContinueGenerating({
       const section = missing[index];
       setCurrent(section.title);
       try {
-        const response = await fetch(`/api/train/${trainingId}/section`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sectionId: section.id }),
-        });
-        const raw = await response.text();
-        let result: { error?: string } = {};
-        try {
-          result = JSON.parse(raw) as { error?: string };
-        } catch {
-          throw new Error(`unreadable response (HTTP ${response.status})`);
-        }
-        if (!response.ok) {
-          throw new Error(result.error || `request failed (HTTP ${response.status})`);
-        }
+        await requestSection({ trainingId, section });
       } catch (sectionError) {
         setCurrent(null);
         setFailedIndex(index);

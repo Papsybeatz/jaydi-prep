@@ -132,6 +132,138 @@
   margin-top: 4px;
 }
 
+/* "Attention, not error" card for lectures written by the earlier pipeline.
+   Same palette as the legal/audio notice treatment. */
+.legacyPanel {
+  margin: 0 0 32px;
+  padding: 18px 20px;
+  border: 1px solid #ecdfc4;
+  border-radius: 12px;
+  background: #fbf6ec;
+  color: #6b5a33;
+}
+
+.legacyEyebrow {
+  margin: 0 0 6px;
+  color: #6b5a33;
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.legacyHeading {
+  margin: 0 0 8px;
+  color: #4a3c20;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.legacyCopy {
+  margin: 0 0 16px;
+  max-width: 62ch;
+  color: #6b5a33;
+  line-height: 1.6;
+}
+
+.legacyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.legacyPrimary,
+.legacySecondary {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.legacyPrimary {
+  border: 1px solid #8b2333;
+  background: #8b2333;
+  color: #fff;
+}
+
+.legacyPrimary:hover {
+  background: #7d1f2e;
+  border-color: #7d1f2e;
+}
+
+.legacySecondary {
+  border: 1px solid #d8c9a6;
+  background: transparent;
+  color: #6b5a33;
+  font-weight: 600;
+}
+
+.legacySecondary:hover {
+  background: #f4ebd8;
+  border-color: #cbb88e;
+}
+
+.legacyPrimary:focus-visible,
+.legacySecondary:focus-visible {
+  outline: 2px solid #8b2333;
+  outline-offset: 2px;
+}
+
+.legacyConfirm {
+  display: grid;
+  gap: 12px;
+}
+
+.legacyWarning {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #ecdfc4;
+  border-radius: 9px;
+  background: #fffaf1;
+  color: #5c4a24;
+  line-height: 1.6;
+}
+
+.legacyError {
+  margin: 0;
+  color: #a12626;
+  line-height: 1.6;
+}
+
+.legacyProgress {
+  display: grid;
+  gap: 8px;
+}
+
+.legacyProgress p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.legacyHint {
+  color: #7a6a45;
+  font-size: 14px;
+}
+
+.legacyTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: #ecdfc4;
+  overflow: hidden;
+}
+
+.legacyFill {
+  height: 100%;
+  border-radius: inherit;
+  background: #8b2333;
+  transition: width 220ms ease;
+}
+
 .progressNote {
   margin: 26px 0 10px;
   color: #586158;

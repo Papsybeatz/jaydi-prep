@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import SiteHeader from "@/components/site-header";
+import { isLegacyTruncatedLecture } from "@/lib/ai/legacyLecture";
 import { listTrainings } from "@/lib/db/trainings";
 import { getJobTitle } from "@/lib/jobTitle";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
@@ -65,12 +66,37 @@ export default async function HistoryPage() {
                   padding: 18,
                 }}
               >
-                <Link
-                  href={`/training/${training.id}`}
-                  style={{ fontSize: 18, fontWeight: 650 }}
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "baseline",
+                    gap: 10,
+                  }}
                 >
-                  {getJobTitle(training.jobDescription)}
-                </Link>
+                  <Link
+                    href={`/training/${training.id}`}
+                    style={{ fontSize: 18, fontWeight: 650 }}
+                  >
+                    {getJobTitle(training.jobDescription)}
+                  </Link>
+                  {isLegacyTruncatedLecture(training) && (
+                    <span
+                      style={{
+                        border: "1px solid #ecdfc4",
+                        borderRadius: 999,
+                        background: "#fbf6ec",
+                        color: "#6b5a33",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        letterSpacing: "0.02em",
+                        padding: "3px 9px",
+                      }}
+                    >
+                      Needs regenerating
+                    </span>
+                  )}
+                </div>
                 <p style={{ color: "#586158", fontSize: 14, marginTop: 8 }}>
                   {new Date(training.createdAt).toLocaleString()}
                 </p>

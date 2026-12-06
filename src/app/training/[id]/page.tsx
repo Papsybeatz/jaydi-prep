@@ -3,8 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import AudioLocked from "@/app/training/[id]/audio-locked";
 import ContinueGenerating from "@/app/training/[id]/continue-generating";
 import LectureBody from "@/app/training/[id]/lecture-body";
+import RegenerateTraining from "@/app/training/[id]/regenerate-training";
 import SiteHeader from "@/components/site-header";
 import TrainingContents from "@/components/training-contents";
+import { isLegacyTruncatedLecture } from "@/lib/ai/legacyLecture";
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
 import { getTraining } from "@/lib/db/trainings";
 import { getAudioCredits } from "@/lib/db/purchases";
@@ -19,10 +21,13 @@ export const dynamic = "force-dynamic";
 
 export default async function TrainingPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ regenFailed?: string; regenError?: string }>;
 }) {
   const { id } = await params;
+  const { regenFailed, regenError } = await searchParams;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     notFound();
   }
@@ -65,15 +70,21 @@ export default async function TrainingPage({
   }
 
   const hasLecture = training.lectureText.trim().length > 0;
-  // Rows created before sectional generation have a complete lectureText and no
-  // per-section data, so they must not be treated as unfinished.
+  // Rows created before sectional generation have a non-empty lectureText and
+  // no per-section data. They still render, but the reader offers an explicit
+  // rebuild rather than pretending the lecture is complete.
+  const legacyLecture = isLegacyTruncatedLecture(training);
   const storedSections = training.sections ?? {};
-  const legacyComplete = !training.sections && hasLecture;
-  const missingSections = legacyComplete
+  const missingSections = legacyLecture
     ? []
     : LECTURE_SECTIONS.filter((section) => !storedSections[section.id]?.trim()).map(
         (section) => ({ id: section.id, title: section.title }),
       );
+
+  // A regeneration that stopped partway refreshes the page with the failed
+  // section id, so the continue-generating card can label its retry and keep
+  // the partial lecture on screen instead of the old text.
+  const failedSection = missingSections.find((section) => section.id === regenFailed);
 
   const audioUrl = training.audioPath
     ? await createTrainingAudioUrl(training.audioPath)
@@ -118,6 +129,8 @@ export default async function TrainingPage({
 
         <TrainingContents headings={contents} />
 
+        {legacyLecture && <RegenerateTraining trainingId={training.id} />}
+
         {audioUrl ? (
           <section aria-label="Audio training" className={styles.audioPanel}>
             <p className={styles.audioLabel}>Audio narration</p>
@@ -145,7 +158,12 @@ export default async function TrainingPage({
             <LectureBody lectureText={training.lectureText} />
           </article>
         ) : (
-          <ContinueGenerating trainingId={training.id} missing={missingSections} />
+          <ContinueGenerating
+            trainingId={training.id}
+            missing={missingSections}
+            initialFailedSectionId={failedSection?.id}
+            initialError={failedSection ? regenError : undefined}
+          />
         )}
 
         {hasLecture && missingSections.length > 0 && (
@@ -158,6 +176,8 @@ export default async function TrainingPage({
               trainingId={training.id}
               missing={missingSections}
               compact
+              initialFailedSectionId={failedSection?.id}
+              initialError={failedSection ? regenError : undefined}
             />
           </>
         )}

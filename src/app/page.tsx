@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import AccountControls from "@/app/auth/account-controls";
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
-import { runSectionLoop } from "@/lib/ai/sectionLoop";
+import { requestSection, runSectionLoop } from "@/lib/ai/sectionLoop";
 import { LEGAL } from "@/lib/legal";
 import styles from "./page.module.css";
 
@@ -166,27 +166,7 @@ export default function Home() {
     const outcome = await runSectionLoop({
       startIndex,
       onProgress: (section, index) => setProgress({ index, title: section.title }),
-      generateSection: async (section) => {
-        const response = await fetch(`/api/train/${id}/section`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sectionId: section.id }),
-        });
-        const raw = await response.text();
-        let result: { error?: string } = {};
-        try {
-          result = JSON.parse(raw) as { error?: string };
-        } catch {
-          throw new Error(
-            `the server returned an unreadable response (HTTP ${response.status})`,
-          );
-        }
-        if (!response.ok) {
-          throw new Error(
-            result.error || `the section request failed (HTTP ${response.status})`,
-          );
-        }
-      },
+      generateSection: (section) => requestSection({ trainingId: id, section }),
     });
 
     setProgress(null);

@@ -59,6 +59,28 @@ export async function setTrainingSections(
   }
 }
 
+/**
+ * Clear a training's lecture text and stored sections so it can be rebuilt by
+ * the current sectional pipeline. Only that user's row is touched (RLS plus an
+ * explicit user_id filter), and repeating the call is harmless: the row keeps
+ * existing with the same empty state.
+ */
+export async function resetTrainingForRegeneration(
+  id: string,
+  userId: string,
+): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("trainings")
+    .update({ sections: {}, lectureText: "" })
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw error;
+  }
+}
+
 export async function setTrainingAudioPath(
   id: string,
   userId: string,
