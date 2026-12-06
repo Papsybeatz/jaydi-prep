@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import AudioLocked from "@/app/training/[id]/audio-locked";
 import { getTraining } from "@/lib/db/trainings";
+import { getAudioCredits } from "@/lib/db/purchases";
+import { createTrainingAudioUrl } from "@/lib/storage/trainingAudio";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
@@ -53,6 +56,19 @@ export default async function TrainingPage({
     notFound();
   }
 
+  const audioUrl = training.audioPath
+    ? await createTrainingAudioUrl(training.audioPath)
+    : null;
+
+  let credits = 0;
+  if (!audioUrl) {
+    try {
+      credits = await getAudioCredits();
+    } catch (error) {
+      console.error("Could not read audio credits for the training page.", error);
+    }
+  }
+
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "48px 24px" }}>
       <p><Link href="/history">← Training history</Link></p>
@@ -61,21 +77,27 @@ export default async function TrainingPage({
         Created {new Date(training.createdAt).toLocaleString()}
       </p>
 
-      {training.audioUrl && (
+      {audioUrl ? (
         <section aria-label="Audio training" style={{ marginBottom: 32 }}>
-          <audio controls preload="metadata" src={training.audioUrl}>
+          <audio controls preload="metadata" src={audioUrl}>
             Your browser does not support audio playback.
           </audio>
           <p style={{ marginTop: 10 }}>
             <a
               download="jaydi-training.mp3"
-              href={training.audioUrl}
+              href={audioUrl}
               style={{ textDecoration: "underline" }}
             >
               Download audio
             </a>
           </p>
         </section>
+      ) : (
+        <AudioLocked
+          trainingId={training.id}
+          lectureText={training.lectureText}
+          credits={credits}
+        />
       )}
 
       <article style={{ lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
