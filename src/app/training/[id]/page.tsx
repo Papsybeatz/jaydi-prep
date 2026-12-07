@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AudioLocked from "@/app/training/[id]/audio-locked";
+import BottomPrompt from "@/app/training/[id]/bottom-prompt";
 import ContinueGenerating from "@/app/training/[id]/continue-generating";
 import LectureBody from "@/app/training/[id]/lecture-body";
 import RegenerateTraining from "@/app/training/[id]/regenerate-training";
@@ -163,6 +164,15 @@ export default async function TrainingPage({
             missing={missingSections}
             initialFailedSectionId={failedSection?.id}
             initialError={failedSection ? regenError : undefined}
+          />
+        )}
+
+        {hasLecture && !training.audioPath && (
+          <BottomPrompt
+            trainingId={training.id}
+            credits={credits}
+            hasAudio={Boolean(training.audioPath)}
+            hasLecture={hasLecture}
           />
         )}
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "@/app/legal.module.css";
+import PurchaseComplete from "./purchase-complete";
 
 export const metadata: Metadata = {
   title: "Pass confirmed — Jaydi",
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 export default function CheckoutSuccessPage() {
   return (
     <main className={styles.page}>
+      <PurchaseComplete />
       <Link className={styles.back} href="/">
         ← Back to Jaydi
       </Link>

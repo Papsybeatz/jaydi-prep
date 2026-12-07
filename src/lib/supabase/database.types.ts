@@ -23,6 +23,15 @@ export type PurchaseRow = {
   created_at: string;
 };
 
+export type AnalyticsEventRow = {
+  id: string;
+  user_id: string;
+  training_id: string | null;
+  event: string;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -34,6 +43,15 @@ export type Database = {
           sections?: Record<string, string> | null;
         };
         Update: Partial<Omit<TrainingRow, "id">>;
+        Relationships: [];
+      };
+      analytics_events: {
+        Row: AnalyticsEventRow;
+        Insert: Omit<AnalyticsEventRow, "id" | "created_at"> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<Omit<AnalyticsEventRow, "id">>;
         Relationships: [];
       };
       purchases: {

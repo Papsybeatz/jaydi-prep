@@ -6,15 +6,18 @@ export default function PurchaseButton({
   label,
   passId,
   variant = "primary",
+  onClick,
 }: {
   label: string;
   passId: string;
   variant?: "primary" | "quiet";
+  onClick?: () => void;
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   async function startCheckout() {
+    onClick?.();
     setLoading(true);
     setError("");
     try {

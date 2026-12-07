@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "incremental": false,
+    "outDir": "/tmp/jaydi-test-tts",
+    "rootDir": "src",
+    "types": ["node"]
+  },
+  "include": [
+    "src/lib/tts/chunkText.ts",
+    "src/lib/tts/generateAudio.ts",
+    "src/lib/tts/teaser.ts",
+    "src/lib/analytics/events.ts",
+    "src/app/training/[id]/bottom-prompt-copy.ts"
+  ]
+}

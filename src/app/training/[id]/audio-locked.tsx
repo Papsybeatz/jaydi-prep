@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import ListenInBrowser from "@/app/training/[id]/listen-in-browser";
+import NarrationAction from "@/app/training/[id]/narration-action";
+import TeaserPlayer from "@/app/training/[id]/teaser-player";
 import PurchaseButton from "@/app/pricing/purchase-button";
 import {
   DEFAULT_TIER,
@@ -46,32 +45,6 @@ export default function AudioLocked({
   lectureText: string;
   credits: number;
 }) {
-  const router = useRouter();
-  const [narrating, setNarrating] = useState(false);
-  const [error, setError] = useState("");
-
-  async function addNarration() {
-    setNarrating(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/train/${trainingId}/narration`, {
-        method: "POST",
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) {
-        throw new Error(data.error || "Could not add narration.");
-      }
-      router.refresh();
-    } catch (narrationError) {
-      setError(
-        narrationError instanceof Error
-          ? narrationError.message
-          : "Could not add narration.",
-      );
-      setNarrating(false);
-    }
-  }
-
   const hasCredits = credits > 0;
 
   return (
@@ -88,40 +61,17 @@ export default function AudioLocked({
             lecture in full — downloadable, and playable in the car.
           </p>
 
-          <ListenInBrowser
-            text={previewText(lectureText)}
-            label="Play a 30-second preview"
-            note="A short preview in your device's voice, before you spend a credit."
+          <TeaserPlayer
+            trainingId={trainingId}
+            fallbackText={previewText(lectureText)}
+            label="Play a 3-minute preview"
+            note="The first few minutes of the real narration, in the same voice as the full audio — before you spend a credit."
           />
 
           <div style={{ marginTop: 18 }}>
-            <button
-              type="button"
-              onClick={addNarration}
-              disabled={narrating}
-              style={{
-                background: "#1f2a1f",
-                border: "none",
-                borderRadius: 8,
-                color: "#fff",
-                cursor: narrating ? "default" : "pointer",
-                fontSize: 15,
-                fontWeight: 600,
-                opacity: narrating ? 0.7 : 1,
-                padding: "11px 18px",
-              }}
-            >
-              {narrating
-                ? "Narrating… this can take a minute"
-                : `Narrate this lecture — 1 credit (${credits} left)`}
-            </button>
+            <NarrationAction trainingId={trainingId} credits={credits} />
           </div>
 
-          {error && (
-            <p role="alert" style={{ color: "#a3311f", fontSize: 14, margin: "10px 0 0" }}>
-              {error}
-            </p>
-          )}
           <p style={{ color: "#586158", fontSize: 14, margin: "12px 0 0" }}>
             If narration fails, your credit is returned automatically.
           </p>
@@ -137,10 +87,11 @@ export default function AudioLocked({
             in the car instead of at your desk.
           </p>
 
-          <ListenInBrowser
-            text={previewText(lectureText)}
-            label="Play a 30-second preview"
-            note="A short preview in your device's voice."
+          <TeaserPlayer
+            trainingId={trainingId}
+            fallbackText={previewText(lectureText)}
+            label="Play a 3-minute preview"
+            note="The first few minutes of the real narration, in the same voice as the full audio."
           />
 
           <div style={{ marginTop: 18 }}>

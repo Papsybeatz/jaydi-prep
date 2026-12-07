@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsc src/lib/ai/legacyLecture.ts src/lib/ai/lectureSections.ts src/lib/ai/sectionLoop.ts --outDir /tmp/jaydi-test --rootDir src/lib/ai --module commonjs --target ES2022 --moduleResolution node --lib ES2022,DOM --skipLibCheck && node --test tests/*.test.mjs"
+    "test": "tsc src/lib/ai/legacyLecture.ts src/lib/ai/lectureSections.ts src/lib/ai/sectionLoop.ts --outDir /tmp/jaydi-test --rootDir src/lib/ai --module commonjs --target ES2022 --moduleResolution node --lib ES2022,DOM --skipLibCheck && tsc -p tsconfig.test.json && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",
