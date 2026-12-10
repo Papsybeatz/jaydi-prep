@@ -1,4 +1,5 @@
 import { TtsConfigurationError, type GeneratedAudio } from "./generateAudio";
+import type { LimitEvaluation } from "../limits";
 
 /**
  * The free teaser is the first few minutes of the real narration, in the same
@@ -69,6 +70,10 @@ export type TeaserDeps = {
   isConfigured(): boolean;
   synthesize(text: string): Promise<TeaserAudio>;
   teaserPath(userId: string, trainingId: string): string;
+  /** Optional daily cost cap, consulted only when synthesis is about to run. */
+  checkTeaserBudget?(userId: string): Promise<LimitEvaluation>;
+  /** Optional: record a synthesis so the cap can count it next time. */
+  recordTeaserSynthesis?(userId: string, trainingId: string): Promise<void>;
 };
 
 const json = (body: unknown, status: number): Response =>
@@ -140,6 +145,30 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
       return json({ error: "This lecture has no text to preview." }, 400);
     }
 
+    // Cached plays above cost nothing, so the cap is only checked here, right
+    // before a synthesis that would spend money. One teaser is stored per
+    // training, so this is the second line of defence behind the training cap.
+    if (deps.checkTeaserBudget) {
+      let budget: LimitEvaluation;
+      try {
+        budget = await deps.checkTeaserBudget(user.id);
+      } catch (error) {
+        console.error("Could not check the daily teaser budget.", error);
+        budget = { allowed: true, limit: 0 };
+      }
+      if (!budget.allowed) {
+        return json(
+          {
+            error: budget.message,
+            limit: budget.limit,
+            retryAfter: budget.retryAfter,
+            configured: true,
+          },
+          429,
+        );
+      }
+    }
+
     let audio: TeaserAudio;
     try {
       audio = await deps.synthesize(text);
@@ -165,6 +194,14 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
     } catch (error) {
       console.error("Could not store the teaser audio.", error);
       return json({ error: "The preview was generated but could not be saved." }, 500);
+    }
+
+    if (deps.recordTeaserSynthesis) {
+      try {
+        await deps.recordTeaserSynthesis(user.id, training.id);
+      } catch (error) {
+        console.error("Could not record the teaser synthesis.", error);
+      }
     }
 
     const audioUrl = await deps.store.createUrl(path);

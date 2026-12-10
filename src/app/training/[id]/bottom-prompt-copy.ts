@@ -3,6 +3,7 @@ import {
   formatPrice,
   narrationLabel,
 } from "../../../lib/billing/config";
+import { NARRATION_COMING_SOON_LINE } from "./audio-copy";
 
 /**
  * The closing prompt is deliberately specific: the reader has just finished
@@ -10,11 +11,18 @@ import {
  * document cannot do rather than repeating the full sales panel.
  *
  * Kept as plain data so the render decision is testable without a DOM.
+ *
+ * `paymentsReady` defaults to true so existing paid call sites keep today's
+ * behaviour; the training page passes the real flag so a deployment without
+ * Stripe shows the coming-soon line instead of a purchase prompt.
  */
+export type BottomPromptVariant = "buy" | "narrate" | "comingSoon";
+
 export type BottomPromptContent = {
-  variant: "buy" | "narrate";
+  variant: BottomPromptVariant;
   heading: string;
   body: string;
+  /** Empty for the coming-soon variant, which renders no action. */
   cta: string;
 };
 
@@ -22,10 +30,12 @@ export function getBottomPromptContent({
   hasAudio,
   hasLecture,
   credits,
+  paymentsReady = true,
 }: {
   hasAudio: boolean;
   hasLecture: boolean;
   credits: number;
+  paymentsReady?: boolean;
 }): BottomPromptContent | null {
   if (hasAudio || !hasLecture) {
     return null;
@@ -41,6 +51,15 @@ export function getBottomPromptContent({
       heading,
       body,
       cta: `Narrate this lecture — 1 credit (${credits} left)`,
+    };
+  }
+
+  if (!paymentsReady) {
+    return {
+      variant: "comingSoon",
+      heading,
+      body: NARRATION_COMING_SOON_LINE,
+      cta: "",
     };
   }
 

@@ -1,5 +1,12 @@
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
+import { insertAnalyticsEvent, recentEventTimestamps } from "@/lib/db/analytics";
 import { getTraining, resetTrainingForRegeneration } from "@/lib/db/trainings";
+import {
+  evaluateLimit,
+  getLimit,
+  limitExceededBody,
+  windowStartIso,
+} from "@/lib/limits";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
@@ -13,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type RegenerateResponse =
   | { id: string; sectionIds: string[]; totalSections: number }
-  | { error: string };
+  | { error: string; limit?: number; retryAfter?: number };
 
 function jsonResponse(body: RegenerateResponse, status = 200): Response {
   return Response.json(body, { status });
@@ -62,11 +69,43 @@ export async function POST(
     return jsonResponse({ error: "Training not found." }, 404);
   }
 
+  // Regeneration re-spends seven LLM calls, so it is capped too. There is no
+  // extra table: a regeneration is counted from the `regenerate_started` event
+  // recorded below, which is RLS-scoped and already indexed by user and time.
+  const limit = getLimit("regenerate");
+  let timestamps: string[] = [];
+  try {
+    timestamps = await recentEventTimestamps(
+      user.id,
+      "regenerate_started",
+      windowStartIso(),
+    );
+  } catch (error) {
+    console.error("Could not count recent regenerations for the daily limit.", error);
+  }
+  const decision = evaluateLimit({ kind: "regenerate", timestamps, limit });
+  if (!decision.allowed) {
+    return jsonResponse(limitExceededBody(decision), 429);
+  }
+
   try {
     await resetTrainingForRegeneration(id, user.id);
   } catch (error) {
     console.error("Could not reset the training for regeneration.", error);
     return jsonResponse({ error: "Could not reset this training." }, 500);
+  }
+
+  // Record the spend only once the reset succeeded, so a failed request never
+  // counts against the user's daily allowance.
+  try {
+    await insertAnalyticsEvent({
+      user_id: user.id,
+      training_id: id,
+      event: "regenerate_started",
+      metadata: {},
+    });
+  } catch (error) {
+    console.error("Could not record the regenerate_started event.", error);
   }
 
   return jsonResponse({

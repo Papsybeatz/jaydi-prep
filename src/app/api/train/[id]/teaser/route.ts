@@ -1,4 +1,6 @@
+import { insertAnalyticsEvent, recentEventTimestamps } from "@/lib/db/analytics";
 import { getTraining } from "@/lib/db/trainings";
+import { evaluateLimit, getLimit, windowStartIso } from "@/lib/limits";
 import {
   createTrainingAudioUrl,
   trainingAudioObjectExists,
@@ -41,5 +43,27 @@ export async function POST(
     isConfigured: isTtsConfigured,
     synthesize: (text) => synthesizeSpeech(text),
     teaserPath: trainingTeaserPath,
+    checkTeaserBudget: async (userId) => {
+      const limit = getLimit("teaser");
+      let timestamps: string[] = [];
+      try {
+        timestamps = await recentEventTimestamps(
+          userId,
+          "teaser_generated",
+          windowStartIso(),
+        );
+      } catch (error) {
+        console.error("Could not count recent teaser syntheses.", error);
+      }
+      return evaluateLimit({ kind: "teaser", timestamps, limit });
+    },
+    recordTeaserSynthesis: async (userId, trainingId) => {
+      await insertAnalyticsEvent({
+        user_id: userId,
+        training_id: trainingId,
+        event: "teaser_generated",
+        metadata: {},
+      });
+    },
   });
 }

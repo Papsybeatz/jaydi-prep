@@ -134,3 +134,28 @@ export async function getTraining(
 
   return data;
 }
+
+/**
+ * Creation timestamps for this user's trainings inside the rolling limit
+ * window. Row-level security restricts the result to the signed-in owner, so
+ * the count can never see another account's rows.
+ */
+export async function recentTrainingTimestamps(
+  userId: string,
+  sinceIso: string,
+): Promise<string[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("trainings")
+    .select("createdAt")
+    .eq("user_id", userId)
+    .gte("createdAt", sinceIso);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? [])
+    .map((row) => row.createdAt)
+    .filter((value): value is string => typeof value === "string" && value.length > 0);
+}

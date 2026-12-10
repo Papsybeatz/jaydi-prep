@@ -11,13 +11,20 @@ import { isPaymentsConfigured } from "@/lib/billing/stripe";
 import { getAudioCredits } from "@/lib/db/purchases";
 import styles from "@/app/legal.module.css";
 import PurchaseButton from "./purchase-button";
+import {
+  PRICING_DESCRIPTION,
+  PRICING_INTRO,
+  PRICING_SUBTITLE,
+  PRICING_TITLE,
+  getPricingCopy,
+  tierCtaLabel,
+} from "./pricing-copy";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pricing — Jaydi",
-  description:
-    "The written interview lecture is free. A one-time pass adds narrated audio you can download and play in the car.",
+  description: PRICING_DESCRIPTION,
 };
 
 async function remainingCredits(): Promise<number | null> {
@@ -39,6 +46,7 @@ const card: React.CSSProperties = {
 export default async function PricingPage() {
   const credits = await remainingCredits();
   const paymentsReady = isPaymentsConfigured();
+  const copy = getPricingCopy({ paymentsReady });
 
   return (
     <main className={styles.page} style={{ maxWidth: 920 }}>
@@ -46,12 +54,9 @@ export default async function PricingPage() {
         ← Back to Jaydi
       </Link>
 
-      <h1 className={styles.title}>Pricing</h1>
-      <p className={styles.updated}>Pay once. No subscription, nothing renews.</p>
-      <p className={styles.intro}>
-        The written lecture is free and always will be. A pass adds the narrated
-        version — the one you can play in the car on the way to the interview.
-      </p>
+      <h1 className={styles.title}>{PRICING_TITLE}</h1>
+      <p className={styles.updated}>{PRICING_SUBTITLE}</p>
+      <p className={styles.intro}>{PRICING_INTRO}</p>
 
       {credits !== null && credits > 0 && (
         <div className={styles.note}>
@@ -62,26 +67,16 @@ export default async function PricingPage() {
       <section className={styles.section}>
         <h2>Free, forever</h2>
         <ul>
-          <li>Upload a resume and paste any job description.</li>
-          <li>
-            A full written lecture for that specific role: understanding the
-            role, resume versus role, skill gaps, how to think and speak in the
-            role, interview strategy, and embodiment exercises.
-          </li>
-          <li>Unlimited trainings, saved to your private history.</li>
-          <li>A 30-second audio preview of any lecture.</li>
+          {copy.freeForeverBullets.map((bullet) => (
+            <li key={bullet}>{bullet}</li>
+          ))}
         </ul>
-        <p>
-          No card, no trial clock. The document is yours whether or not you ever
-          buy anything.
-        </p>
+        <p>{copy.freeForeverFootnote}</p>
       </section>
 
       <section className={styles.section}>
         <h2>Passes</h2>
-        <p style={{ marginBottom: 20 }}>
-          One payment. Credits land on your account and never expire.
-        </p>
+        <p style={{ marginBottom: 20 }}>{copy.passesIntro}</p>
 
         <div
           style={{
@@ -139,30 +134,23 @@ export default async function PricingPage() {
                   {tier.tagline}
                 </p>
 
-                <div style={{ marginTop: "auto" }}>
-                  <PurchaseButton
-                    passId={tier.id}
-                    label={`Choose ${tier.name}`}
-                    variant={featured ? "primary" : "quiet"}
-                  />
-                </div>
+                {copy.showPurchaseButtons && (
+                  <div style={{ marginTop: "auto" }}>
+                    <PurchaseButton
+                      passId={tier.id}
+                      label={tierCtaLabel(tier.name)}
+                      variant={featured ? "primary" : "quiet"}
+                    />
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
-        {paymentsReady ? (
-          <p style={{ color: "#586158", fontSize: 14, marginTop: 16 }}>
-            Checkout is handled by Stripe. Credits are added to your account as
-            soon as payment is confirmed.
-          </p>
-        ) : (
-          <div className={styles.note}>
-            Payments are not configured on this deployment yet. Set{" "}
-            <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>{" "}
-            and <code>SUPABASE_SERVICE_ROLE_KEY</code> to enable checkout.
-          </div>
-        )}
+        <p style={{ color: "#586158", fontSize: 14, marginTop: 16 }}>
+          {copy.passesNote}
+        </p>
       </section>
 
       <section className={styles.section}>
@@ -208,18 +196,10 @@ export default async function PricingPage() {
       </section>
 
       <section className={styles.section}>
-        <h2>Why the written lecture is free</h2>
-        <p>
-          Because you could paste the job description into a chat window and get
-          something similar for nothing. Pretending otherwise would be dishonest,
-          so the document is free here — genuinely, not as a teaser.
-        </p>
-        <p>
-          What a chat window cannot do is give you a finished narration you can
-          play on the drive to the interview, offline, without scrolling. That is
-          the thing worth paying for, and it is the only thing you are paying
-          for.
-        </p>
+        <h2>{copy.whyFreeHeading}</h2>
+        {copy.whyFreeParagraphs.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
       </section>
 
       <section className={styles.section}>

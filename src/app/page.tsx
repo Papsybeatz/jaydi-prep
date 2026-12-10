@@ -12,6 +12,8 @@ import styles from "./page.module.css";
 type TrainResponse = {
   id?: string;
   error?: string;
+  limit?: number;
+  retryAfter?: number;
 };
 
 type ParseResumeResponse = {
@@ -218,6 +220,15 @@ export default function Home() {
       }
 
       if (!response.ok || !result.id) {
+        // A 429 from the daily cap carries a ready-to-read message ("You have
+        // reached today's limit of 8 lectures. It resets in X hours."). Show it
+        // verbatim rather than a status code.
+        if (response.status === 429) {
+          throw new Error(
+            result.error ||
+              "You have reached today's limit. Please try again tomorrow.",
+          );
+        }
         throw new Error(result.error || "Failed to create your training.");
       }
 

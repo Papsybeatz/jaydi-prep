@@ -18,11 +18,13 @@ export default function BottomPrompt({
   credits,
   hasAudio,
   hasLecture = true,
+  paymentsReady = true,
 }: {
   trainingId: string;
   credits: number;
   hasAudio: boolean;
   hasLecture?: boolean;
+  paymentsReady?: boolean;
 }) {
   const containerRef = useRef<HTMLElement | null>(null);
   const reportedView = useRef(false);
@@ -62,7 +64,12 @@ export default function BottomPrompt({
     return () => observer.disconnect();
   }, [hasAudio, hasLecture, trainingId]);
 
-  const content = getBottomPromptContent({ hasAudio, hasLecture, credits });
+  const content = getBottomPromptContent({
+    hasAudio,
+    hasLecture,
+    credits,
+    paymentsReady,
+  });
   if (!content) {
     return null;
   }
@@ -103,19 +110,21 @@ export default function BottomPrompt({
           variant="quiet"
           label={content.cta}
         />
-      ) : (
+      ) : content.variant === "buy" ? (
         <PurchaseButton
           passId={DEFAULT_TIER.id}
           label={content.cta}
           onClick={() => trackEvent("buy_prompt_click", { trainingId })}
         />
-      )}
+      ) : null}
 
-      <p style={{ color: "#586158", fontSize: 14, margin: "12px 0 0" }}>
-        <a href="/pricing" style={{ textDecoration: "underline" }}>
-          Other passes
-        </a>
-      </p>
+      {content.variant !== "comingSoon" && (
+        <p style={{ color: "#586158", fontSize: 14, margin: "12px 0 0" }}>
+          <a href="/pricing" style={{ textDecoration: "underline" }}>
+            Other passes
+          </a>
+        </p>
+      )}
     </section>
   );
 }

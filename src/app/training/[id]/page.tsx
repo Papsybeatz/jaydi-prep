@@ -11,6 +11,7 @@ import { isLegacyTruncatedLecture } from "@/lib/ai/legacyLecture";
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
 import { getTraining } from "@/lib/db/trainings";
 import { getAudioCredits } from "@/lib/db/purchases";
+import { isPaymentsConfigured } from "@/lib/billing/stripe";
 import { getJobTitle } from "@/lib/jobTitle";
 import { parseLectureHeadings } from "@/lib/lecture";
 import { createTrainingAudioUrl } from "@/lib/storage/trainingAudio";
@@ -101,6 +102,7 @@ export default async function TrainingPage({
   }
 
   const jobTitle = getJobTitle(training.jobDescription);
+  const paymentsReady = isPaymentsConfigured();
   const headings = hasLecture ? parseLectureHeadings(training.lectureText) : [];
   const contents = headings.filter((heading) => heading.inContents);
 
@@ -150,6 +152,7 @@ export default async function TrainingPage({
               trainingId={training.id}
               lectureText={training.lectureText}
               credits={credits}
+              paymentsReady={paymentsReady}
             />
           </div>
         ) : null}
@@ -173,6 +176,7 @@ export default async function TrainingPage({
             credits={credits}
             hasAudio={Boolean(training.audioPath)}
             hasLecture={hasLecture}
+            paymentsReady={paymentsReady}
           />
         )}
 

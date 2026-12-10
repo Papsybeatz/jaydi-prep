@@ -12,6 +12,10 @@ export const ANALYTICS_EVENTS = [
   "buy_prompt_view",
   "buy_prompt_click",
   "purchase_complete",
+  // Recorded server-side: a regeneration began (also the counter behind the
+  // daily regenerate cap) and a teaser was synthesized (the teaser cap).
+  "regenerate_started",
+  "teaser_generated",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

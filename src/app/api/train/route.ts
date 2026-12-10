@@ -1,4 +1,10 @@
-import { saveTraining } from "@/lib/db/trainings";
+import { recentTrainingTimestamps, saveTraining } from "@/lib/db/trainings";
+import {
+  evaluateLimit,
+  getLimit,
+  limitExceededBody,
+  windowStartIso,
+} from "@/lib/limits";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
@@ -7,7 +13,9 @@ import { getAuthenticatedUser } from "@/lib/supabase/server";
 // function invocation and their own 60s budget.
 export const maxDuration = 60;
 
-type TrainResponse = { id: string; lectureText: string } | { error: string };
+type TrainResponse =
+  | { id: string; lectureText: string }
+  | { error: string; limit?: number; retryAfter?: number };
 
 function jsonResponse(body: TrainResponse, status = 200): Response {
   return Response.json(body, { status });
@@ -48,6 +56,23 @@ export async function POST(request: Request): Promise<Response> {
       { error: `Resume or job description must be less than ${maxChars} characters.` },
       400,
     );
+  }
+
+  // Abuse protection: every training costs real money (seven sections), so a
+  // single account can only create DAILY_TRAINING_LIMIT of them per rolling 24
+  // hours. The count is scoped by RLS to this user's own rows. If the count
+  // query itself fails we let the request through and log it — a database
+  // blip should not read as "you are over the limit" to a legitimate user.
+  const limit = getLimit("training");
+  let timestamps: string[] = [];
+  try {
+    timestamps = await recentTrainingTimestamps(user.id, windowStartIso());
+  } catch (error) {
+    console.error("Could not count recent trainings for the daily limit.", error);
+  }
+  const decision = evaluateLimit({ kind: "training", timestamps, limit });
+  if (!decision.allowed) {
+    return jsonResponse(limitExceededBody(decision), 429);
   }
 
   // Sections are generated one at a time by the client calling
