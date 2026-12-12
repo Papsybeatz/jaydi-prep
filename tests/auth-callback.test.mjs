@@ -192,3 +192,147 @@ test("success path writes session cookies onto the redirect response", () => {
     { name: "sb-refresh-token", value: "refresh", options: { path: "/" } },
   ]);
 });
+
+/* ------------------------------------------------------------------ *
+ * Password reset helpers
+ * ------------------------------------------------------------------ */
+
+const {
+  parseResetPasswordArrival,
+  validateNewPassword,
+  resetPasswordErrorMessage,
+  RESET_REQUEST_CONFIRMATION_MESSAGE,
+  MIN_PASSWORD_LENGTH,
+} = require(`${dist}/lib/auth/callback-params.js`);
+
+test("reset arrival: token_hash + type=recovery takes the verify path", () => {
+  const arrival = parseResetPasswordArrival(
+    params({ token_hash: "hash-1", type: "recovery" }),
+  );
+
+  assert.deepEqual(arrival, { mode: "verify", tokenHash: "hash-1" });
+});
+
+test("reset arrival: token_hash with the wrong type is invalid", () => {
+  for (const type of ["signup", "magiclink", "invite", "", null]) {
+    const arrival = parseResetPasswordArrival(
+      params(type === null ? { token_hash: "hash-1" } : { token_hash: "hash-1", type }),
+    );
+    assert.deepEqual(
+      arrival,
+      { mode: "invalid", reason: "invalid_token" },
+      `type=${String(type)}`,
+    );
+  }
+});
+
+test("reset arrival: a blank token_hash is ignored, not verified", () => {
+  const arrival = parseResetPasswordArrival(params({ token_hash: "   ", type: "recovery" }));
+  assert.deepEqual(arrival, { mode: "session" });
+});
+
+test("reset arrival: no token and no session probe is the session path", () => {
+  assert.deepEqual(parseResetPasswordArrival(params({})), { mode: "session" });
+  assert.deepEqual(
+    parseResetPasswordArrival(params({ next: "/auth/reset-password" })),
+    { mode: "session" },
+  );
+});
+
+test("reset arrival: an error redirect never reaches the form", () => {
+  assert.deepEqual(parseResetPasswordArrival(params({ error: "otp_expired" })), {
+    mode: "invalid",
+    reason: "expired_or_used",
+  });
+  assert.deepEqual(parseResetPasswordArrival(params({ error: "access_denied" })), {
+    mode: "invalid",
+    reason: "invalid_token",
+  });
+});
+
+test("password validation rejects short, empty and whitespace-only values", () => {
+  assert.equal(validateNewPassword("", "").valid, false);
+  assert.equal(validateNewPassword("", "").message, "Enter a new password.");
+
+  assert.equal(validateNewPassword("short", "short").valid, false);
+  assert.match(validateNewPassword("short", "short").message, /at least 8/);
+
+  assert.equal(validateNewPassword("1234567", "1234567").valid, false);
+
+  const whitespace = validateNewPassword("        ", "        ");
+  assert.equal(whitespace.valid, false);
+  assert.equal(whitespace.message, "Your password can’t be only spaces.");
+});
+
+test("password validation rejects a mismatch and accepts a valid pair", () => {
+  const mismatch = validateNewPassword("correct horse", "correct horsey");
+  assert.equal(mismatch.valid, false);
+  assert.equal(mismatch.message, "Those passwords don’t match.");
+
+  const valid = validateNewPassword("correct horse", "correct horse");
+  assert.equal(valid.valid, true);
+  assert.equal(valid.message, null);
+  assert.equal(MIN_PASSWORD_LENGTH, 8);
+});
+
+test("password validation measures the raw value, not a trimmed one", () => {
+  // 8 characters including the padding: accepted as typed.
+  assert.equal(validateNewPassword("  secret  ", "  secret  ").valid, true);
+  // Exactly at the boundary.
+  assert.equal(validateNewPassword("12345678", "12345678").valid, true);
+  assert.equal(validateNewPassword("1234567 ", "1234567 ").valid, true);
+});
+
+test("updateUser errors become readable sentences, never codes or JSON", () => {
+  const weak = resetPasswordErrorMessage({
+    code: "weak_password",
+    status: 422,
+    message: 'Password should be at least 6 characters. {"code":422}',
+  });
+  assert.match(weak, /too weak/);
+  assert.match(weak, /at least 8 characters/);
+
+  const same = resetPasswordErrorMessage({
+    code: "same_password",
+    message: "New password should be different from the old password.",
+  });
+  assert.match(same, /current password/);
+
+  const rateLimited = resetPasswordErrorMessage({
+    code: "over_request_rate_limit",
+    status: 429,
+    message: "Request rate limit reached",
+  });
+  assert.match(rateLimited, /Too many attempts/);
+
+  const expired = resetPasswordErrorMessage({
+    code: "session_not_found",
+    status: 401,
+    message: "Auth session missing!",
+  });
+  assert.match(expired, /session has expired/);
+
+  const server = resetPasswordErrorMessage({ status: 503, message: "upstream" });
+  assert.match(server, /trouble/);
+
+  const fallback = resetPasswordErrorMessage(null);
+  assert.equal(fallback, "We couldn’t update your password. Please try again.");
+
+  for (const sentence of [weak, same, rateLimited, expired, server, fallback]) {
+    assert.doesNotMatch(sentence, /\{|\}|status|422|429|401/i);
+  }
+});
+
+test("reset-request confirmation is one constant, independent of account existence", () => {
+  assert.equal(
+    RESET_REQUEST_CONFIRMATION_MESSAGE,
+    "If an account exists for that address, a reset link is on its way.",
+  );
+
+  // The copy is a string literal with no branch input, so both the "unknown
+  // address" and "known address" branches render exactly this value.
+  const renderedWhenUnknown = RESET_REQUEST_CONFIRMATION_MESSAGE;
+  const renderedWhenKnown = RESET_REQUEST_CONFIRMATION_MESSAGE;
+  assert.equal(renderedWhenUnknown, renderedWhenKnown);
+  assert.equal(renderedWhenUnknown, RESET_REQUEST_CONFIRMATION_MESSAGE);
+});

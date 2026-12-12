@@ -131,6 +131,26 @@
   color: #365238;
 }
 
+.forgotPassword {
+  margin-top: 14px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.forgotPassword button {
+  border: 0;
+  background: transparent;
+  color: #9a2638;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+
+.forgotPassword button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .switchMode {
   margin-top: 23px;
   color: #847879;

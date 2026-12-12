@@ -209,3 +209,164 @@ export function describeTokenHash(tokenHash: string | null | undefined): string 
   const prefix = tokenHash.slice(0, 6);
   return `${prefix}…(len=${tokenHash.length})`;
 }
+
+/* ------------------------------------------------------------------ *
+ * Password reset (/auth/reset-password)
+ * ------------------------------------------------------------------ */
+
+export type ResetPasswordArrival =
+  | { mode: "verify"; tokenHash: string }
+  | { mode: "session" }
+  | { mode: "invalid"; reason: "invalid_token" | "expired_or_used" };
+
+/**
+ * Decides how /auth/reset-password was reached.
+ *
+ * Two supported arrival paths:
+ *   1. `token_hash` + `type=recovery` — the Supabase recovery template points
+ *      straight at this page, so the browser verifies the OTP itself.
+ *   2. No token — /auth/callback already verified the OTP and redirected here
+ *      with a recovery session in the cookies. The page only has to confirm a
+ *      session exists.
+ *
+ * A token_hash with any other type (or a stale `error` param) can never become
+ * a password form: recovering an account needs the recovery OTP type.
+ */
+export function parseResetPasswordArrival(
+  searchParams: SearchParamsLike,
+): ResetPasswordArrival {
+  const tokenHash = nonEmpty(searchParams.get("token_hash"));
+  const type = searchParams.get("type");
+  const error = nonEmpty(searchParams.get("error"));
+  const errorCode = (error ?? "").toLowerCase();
+
+  if (tokenHash) {
+    if (type !== "recovery") {
+      return { mode: "invalid", reason: "invalid_token" };
+    }
+    return { mode: "verify", tokenHash };
+  }
+
+  // A token_hash that Supabase already rejected (or a bare error redirect)
+  // must not fall through to the session probe: there is nothing to recover.
+  if (error) {
+    return {
+      mode: "invalid",
+      reason: /expired|otp|used|consum/.test(errorCode) ? "expired_or_used" : "invalid_token",
+    };
+  }
+
+  return { mode: "session" };
+}
+
+export type NewPasswordValidation = {
+  valid: boolean;
+  /** `null` only when `valid` is true. Ready to render as-is. */
+  message: string | null;
+};
+
+export const MIN_PASSWORD_LENGTH = 8;
+
+/**
+ * Client-side gate for the reset form. Passwords are literal: the value is
+ * never trimmed, so leading/trailing spaces are preserved — but a value that is
+ * only whitespace is still rejected rather than counted as 8 characters.
+ */
+export function validateNewPassword(
+  password: string,
+  confirmation: string,
+): NewPasswordValidation {
+  if (password.length === 0) {
+    return { valid: false, message: "Enter a new password." };
+  }
+
+  if (password.trim().length === 0) {
+    return { valid: false, message: "Your password can’t be only spaces." };
+  }
+
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      valid: false,
+      message: `Use at least ${MIN_PASSWORD_LENGTH} characters.`,
+    };
+  }
+
+  if (confirmation !== password) {
+    return { valid: false, message: "Those passwords don’t match." };
+  }
+
+  return { valid: true, message: null };
+}
+
+type UpdateUserErrorLike = {
+  code?: string | null;
+  status?: number | null;
+  message?: string | null;
+  name?: string | null;
+};
+
+/**
+ * Turns a `supabase.auth.updateUser` error into a sentence a person can act on.
+ * Never surfaces a status code, a raw code, or a JSON parse failure.
+ */
+export function resetPasswordErrorMessage(
+  error: UpdateUserErrorLike | null | undefined,
+): string {
+  const code = (error?.code ?? "").toLowerCase();
+  const message = (error?.message ?? "").toLowerCase();
+  const haystack = `${code} ${message} ${(error?.name ?? "").toLowerCase()}`;
+  const status = typeof error?.status === "number" ? error.status : null;
+
+  return (() => {
+    if (
+      code === "same_password" ||
+      /same (as|password)|different from the old|new password should be different/.test(
+        haystack,
+      )
+    ) {
+      return "That’s your current password. Choose a different one.";
+    }
+
+    if (
+      code === "weak_password" ||
+      /weak|too short|at least 6|at least 8|password should|password is known to be|pwned/.test(
+        haystack,
+      )
+    ) {
+      return "That password is too weak. Use at least 8 characters and avoid common passwords.";
+    }
+
+    if (
+      code === "over_request_rate_limit" ||
+      code === "over_email_send_rate_limit" ||
+      status === 429 ||
+      /rate limit|too many requests|too many attempts/.test(haystack)
+    ) {
+      return "Too many attempts. Wait a moment, then try again.";
+    }
+
+    if (
+      code === "session_not_found" ||
+      code === "reauthentication_needed" ||
+      code === "refresh_token_not_found" ||
+      status === 401 ||
+      /session|jwt|not authenticated|reauth/.test(haystack)
+    ) {
+      return "Your reset session has expired. Request a new link and try again.";
+    }
+
+    if (status !== null && status >= 500) {
+      return "Our sign-in service is having trouble. Please try again in a moment.";
+    }
+
+    return "We couldn’t update your password. Please try again.";
+  })();
+}
+
+/**
+ * One fixed sentence for the reset-request form. It is intentionally a
+ * constant: the same copy is shown whether or not an account exists for the
+ * address, so the form can never be used to enumerate registered emails.
+ */
+export const RESET_REQUEST_CONFIRMATION_MESSAGE =
+  "If an account exists for that address, a reset link is on its way.";

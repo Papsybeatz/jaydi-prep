@@ -245,6 +245,52 @@ Change `type` and `next` per template:
 `next` is passed through `safeNextPath`, so it must be a same-origin path that
 starts with `/`.
 
+### Reset password: the exact template line
+
+**Reset password** must be exactly this, with nothing appended:
+
+```
+{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/auth/reset-password
+```
+
+It is a two-hop flow, on purpose:
+
+1. **Hop 1 — `/auth/callback`.** The server route calls
+   `supabase.auth.verifyOtp({ token_hash, type: 'recovery' })`, which consumes the
+   one-time token and writes a real recovery session into the browser's cookies.
+   It then redirects to `safeNextPath(next)` — `/auth/reset-password`.
+2. **Hop 2 — `/auth/reset-password`.** There is no token in this URL. The page
+   probes the session with `getUser()`; if a session exists it shows the
+   "Choose a new password" form and saves the new password with
+   `updateUser({ password })`. The user is signed in when it finishes, so the
+   success state never asks them to sign in again.
+
+Because the token is verified on the server, this works when the email is opened
+on a different device or browser from the one that requested the reset.
+
+**Direct link (fallback).** `/auth/reset-password` also accepts the token itself:
+if the template is ever pointed straight at the page, i.e.
+
+```
+{{ .SiteURL }}/auth/reset-password?token_hash={{ .TokenHash }}&type=recovery
+```
+
+the page calls `verifyOtp` in the browser instead. A `token_hash` with any type
+other than `recovery`, a blank token, or an error redirect shows the
+expired/used state instead of the form. The direct form is only a fallback: it
+depends on the browser that opens the link being able to hold the resulting
+session, whereas the two-hop flow always verifies server-side.
+
+In every failure case the page says the link has expired or was already used and
+offers a single action back to `/auth` ("Request a new link"). It never shows
+the password form for a link it cannot verify.
+
+`/auth` also carries the entry point: **Forgot your password?** switches the card
+into a request-reset mode that calls
+`resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback?next=%2Fauth%2Freset-password` })`
+and always answers with the same neutral sentence, whether or not the address has
+an account.
+
 **Site URL must be `https://www.jaydi.fit`.** `{{ .SiteURL }}` is substituted
 from that setting, so if it is set to the apex `https://jaydi.fit` every link
 points at the apex. Only leave it on the apex if `https://jaydi.fit` is in the
