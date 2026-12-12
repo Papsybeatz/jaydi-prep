@@ -16,6 +16,20 @@ const nextConfig = {
       "./node_modules/pdf-parse/package.json",
     ],
   },
+  async redirects() {
+    // Canonical host: every path on the bare apex permanently redirects to www.
+    // Auth cookies are host-scoped, so serving the app on both hosts breaks the
+    // PKCE flow ("code verifier missing"). Only the apex matches here, so www
+    // (and localhost) are untouched and cannot loop.
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "jaydi.fit" }],
+        destination: "https://www.jaydi.fit/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     // Ask Vercel not to inject the Toolbar (and its comment/feedback overlay)
     // into this app. The header is honoured for every route, so the result does
