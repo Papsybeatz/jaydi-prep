@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
+import { confirmationErrorMessage } from "@/lib/auth/callback-params";
 import { safeNextPath } from "@/lib/auth/safe-next-path";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./auth.module.css";
@@ -12,7 +13,10 @@ function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams?.get("next") ?? null);
+  const confirmationReason = searchParams?.get("reason") ?? null;
+  const hasConfirmationError = searchParams?.get("error") === "confirmation";
   const [isSignUp, setIsSignUp] = useState(false);
+  const [showSignInAction, setShowSignInAction] = useState(hasConfirmationError);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState(() => {
@@ -22,9 +26,7 @@ function AuthForm() {
     ) {
       return "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your environment.";
     }
-    return searchParams?.get("error") === "confirmation"
-      ? "We couldn’t confirm that link. Please try signing in or creating your account again."
-      : "";
+    return hasConfirmationError ? confirmationErrorMessage(confirmationReason) : "";
   });
   const [statusMessage, setStatusMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,6 +65,7 @@ function AuthForm() {
     event.preventDefault();
     setErrorMessage("");
     setStatusMessage("");
+    setShowSignInAction(false);
     setIsSubmitting(true);
 
     try {
@@ -150,12 +153,30 @@ function AuthForm() {
           </button>
         </form>
 
+        {showSignInAction && (
+          <p className={styles.secondaryAction}>
+            Already confirmed your email?{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setIsSignUp(false);
+                setShowSignInAction(false);
+                setErrorMessage("");
+                setStatusMessage("");
+              }}
+            >
+              Sign in instead
+            </button>
+          </p>
+        )}
+
         <p className={styles.switchMode}>
           {isSignUp ? "Already have an account?" : "New to Jaydi?"}{" "}
           <button
             type="button"
             onClick={() => {
               setIsSignUp((current) => !current);
+              setShowSignInAction(false);
               setErrorMessage("");
               setStatusMessage("");
             }}

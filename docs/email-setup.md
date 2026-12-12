@@ -217,6 +217,67 @@ so they say Jaydi rather than Supabase.
 
 ---
 
+## Confirmation links that work on any device
+
+Supabase's default `{{ .ConfirmationURL }}` completes the PKCE flow, which needs
+a `code_verifier` cookie written by the browser that started the sign-up. That
+couples the link to one browser: open the email on your phone (or let an email
+scanner pre-fetch it) and the exchange fails with the generic
+"we couldn't confirm that link" message. `token_hash` is verified server-side by
+`/auth/callback`, so it has none of that coupling and works on any device.
+
+Use this URL in **Authentication → Emails (Templates)** for the four templates,
+replacing the default `{{ .ConfirmationURL }}` href:
+
+```
+{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=/
+```
+
+Change `type` and `next` per template:
+
+| Template | `type` | Template line to paste |
+| --- | --- | --- |
+| **Confirm signup** | `signup` | `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=/` |
+| **Reset password** | `recovery` | `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/auth/reset-password` |
+| **Invite user** | `invite` | `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite&next=/` |
+| **Magic link** | `magiclink` | `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=/` |
+
+`next` is passed through `safeNextPath`, so it must be a same-origin path that
+starts with `/`.
+
+**Site URL must be `https://www.jaydi.fit`.** `{{ .SiteURL }}` is substituted
+from that setting, so if it is set to the apex `https://jaydi.fit` every link
+points at the apex. Only leave it on the apex if `https://jaydi.fit` is in the
+redirect allowlist; otherwise the link lands on a host Supabase will not
+redirect back to. Keep both callback URLs allowlisted:
+
+- `https://www.jaydi.fit/auth/callback`
+- `http://localhost:3000/auth/callback`
+
+The code flow (`?code=...` → `exchangeCodeForSession`) still works as a fallback
+for any client that redirects with a `code`, so this template change is safe to
+roll out gradually.
+
+### Diagnosing a failed confirmation
+
+A failed callback redirects to `/auth?error=confirmation&reason=<reason>`. The
+reasons are:
+
+| Reason | Meaning | What the user sees |
+| --- | --- | --- |
+| `expired_or_used` | Link already consumed or past its expiry | "already been used or has expired" |
+| `code_verifier_missing` | PKCE link opened in another browser | "opened in a different browser" |
+| `invalid_token` | Malformed/unknown `token_hash` or bad `type` | "That link is not valid" |
+| `provider_error` | Supabase returned `error`/`error_description`, or a 5xx | generic message |
+| `unknown` | Anything unmapped | generic message |
+
+Server-side, Vercel logs carry a `[auth/callback] Supabase email confirmation
+failed` entry with the flow used, the reason, the Supabase error code/status/
+message, and a truncated `token_hash` fingerprint (never the full token or the
+session).
+
+---
+
 ## Step 6 — Verify it actually works
 
 1. Sign up at `https://www.jaydi.fit/auth` with a real address you can open.

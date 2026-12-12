@@ -156,3 +156,23 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.secondaryAction {
+  margin-top: 18px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7f2f3;
+  color: #847879;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.secondaryAction button {
+  border: 0;
+  background: transparent;
+  color: #9a2638;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
