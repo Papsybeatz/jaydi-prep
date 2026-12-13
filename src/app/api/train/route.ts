@@ -7,6 +7,7 @@ import {
 } from "@/lib/limits";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
+import { reportError } from "@/lib/monitoring";
 
 // Creating a training is now just a database insert: the lecture is written
 // section by section by /api/train/[id]/section, which each get their own
@@ -29,7 +30,9 @@ export async function POST(request: Request): Promise<Response> {
     if (error instanceof SupabaseConfigurationError) {
       return jsonResponse({ error: error.message }, 503);
     }
-    console.error("Could not validate session for training creation.", error);
+    await reportError("Could not validate session for training creation.", error, {
+      area: "api/train",
+    });
     return jsonResponse({ error: "Could not verify your session." }, 500);
   }
   if (!user) {
@@ -68,7 +71,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     timestamps = await recentTrainingTimestamps(user.id, windowStartIso());
   } catch (error) {
-    console.error("Could not count recent trainings for the daily limit.", error);
+    await reportError("Could not count recent trainings for the daily limit.", error, {
+      area: "api/train",
+      level: "warning",
+    });
   }
   const decision = evaluateLimit({ kind: "training", timestamps, limit });
   if (!decision.allowed) {
@@ -98,7 +104,7 @@ export async function POST(request: Request): Promise<Response> {
     if (error instanceof SupabaseConfigurationError) {
       return jsonResponse({ error: error.message }, 503);
     }
-    console.error("Could not save training.", error);
+    await reportError("Could not save training.", error, { area: "api/train" });
     return jsonResponse({ error: "Failed to save your training." }, 500);
   }
 }

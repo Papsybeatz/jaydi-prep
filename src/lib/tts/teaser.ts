@@ -1,5 +1,6 @@
 import { TtsConfigurationError, type GeneratedAudio } from "./generateAudio";
 import type { LimitEvaluation } from "../limits";
+import { reportError } from "../monitoring";
 
 /**
  * The free teaser is the first few minutes of the real narration, in the same
@@ -94,7 +95,9 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
     try {
       user = await deps.getUser();
     } catch (error) {
-      console.error("Could not validate session for a teaser.", error);
+      await reportError("Could not validate session for a teaser.", error, {
+        area: "tts.teaser",
+      });
       return json({ error: "Could not verify your session." }, 500);
     }
     if (!user) {
@@ -105,7 +108,9 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
     try {
       training = await deps.getTraining(id, user.id);
     } catch (error) {
-      console.error("Could not load the training for a teaser.", error);
+      await reportError("Could not load the training for a teaser.", error, {
+        area: "tts.teaser",
+      });
       return json({ error: "Could not load this training." }, 500);
     }
     if (!training) {
@@ -126,7 +131,10 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
         );
       }
     } catch (error) {
-      console.error("Could not check for a stored teaser.", error);
+      await reportError("Could not check for a stored teaser.", error, {
+        area: "tts.teaser",
+        level: "warning",
+      });
       return json({ error: "Could not check for an existing preview." }, 500);
     }
 
@@ -153,7 +161,10 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
       try {
         budget = await deps.checkTeaserBudget(user.id);
       } catch (error) {
-        console.error("Could not check the daily teaser budget.", error);
+        await reportError("Could not check the daily teaser budget.", error, {
+          area: "tts.teaser",
+          level: "warning",
+        });
         budget = { allowed: true, limit: 0 };
       }
       if (!budget.allowed) {
@@ -176,7 +187,10 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
       if (error instanceof TtsConfigurationError) {
         return json({ error: error.message, configured: false }, 503);
       }
-      console.error(`Teaser synthesis failed for training ${training.id}.`, error);
+      await reportError(`Teaser synthesis failed for training ${training.id}.`, error, {
+        area: "tts.teaser",
+        extra: { trainingId: training.id },
+      });
       return json(
         {
           error:
@@ -192,7 +206,9 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
     try {
       await deps.store.upload(path, audio.data, audio.contentType);
     } catch (error) {
-      console.error("Could not store the teaser audio.", error);
+      await reportError("Could not store the teaser audio.", error, {
+        area: "tts.teaser",
+      });
       return json({ error: "The preview was generated but could not be saved." }, 500);
     }
 
@@ -200,7 +216,10 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
       try {
         await deps.recordTeaserSynthesis(user.id, training.id);
       } catch (error) {
-        console.error("Could not record the teaser synthesis.", error);
+        await reportError("Could not record the teaser synthesis.", error, {
+          area: "tts.teaser",
+          level: "warning",
+        });
       }
     }
 
@@ -211,7 +230,7 @@ export async function handleTeaser(id: string, deps: TeaserDeps): Promise<Respon
 
     return json({ audioUrl, cached: false }, 200);
   } catch (error) {
-    console.error("Unexpected teaser failure.", error);
+    await reportError("Unexpected teaser failure.", error, { area: "tts.teaser" });
     return json({ error: "The narrated preview could not be prepared." }, 500);
   }
 }

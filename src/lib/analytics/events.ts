@@ -6,6 +6,9 @@
  * not justify a third-party analytics vendor, so events land in our own table
  * under the same row-level security as everything else.
  */
+
+import { reportError } from "../monitoring";
+
 export const ANALYTICS_EVENTS = [
   "teaser_play",
   "teaser_complete",
@@ -92,7 +95,9 @@ export async function handleAnalyticsEvent(
     try {
       user = await deps.getUser();
     } catch (error) {
-      console.error("Could not validate session for an analytics event.", error);
+      await reportError("Could not validate session for an analytics event.", error, {
+        area: "api/events",
+      });
       return json({ error: "Could not verify your session." }, 500);
     }
     if (!user) {
@@ -107,13 +112,17 @@ export async function handleAnalyticsEvent(
         metadata: safeMetadata,
       });
     } catch (error) {
-      console.error("Could not record an analytics event.", error);
+      await reportError("Could not record an analytics event.", error, {
+        area: "api/events",
+      });
       return json({ error: "Could not record the event." }, 500);
     }
 
     return new Response(null, { status: 204 });
   } catch (error) {
-    console.error("Unexpected analytics event failure.", error);
+    await reportError("Unexpected analytics event failure.", error, {
+      area: "api/events",
+    });
     return json({ error: "Could not record the event." }, 500);
   }
 }

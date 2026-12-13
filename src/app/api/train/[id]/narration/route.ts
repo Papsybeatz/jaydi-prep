@@ -8,6 +8,7 @@ import {
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 import { TtsConfigurationError } from "@/lib/tts/generateAudio";
+import { reportError } from "@/lib/monitoring";
 
 export const runtime = "nodejs";
 // Narration may need several speech requests; Hobby caps at 60s.
@@ -35,7 +36,9 @@ export async function POST(
     if (error instanceof SupabaseConfigurationError) {
       return Response.json({ error: error.message }, { status: 503 });
     }
-    console.error("Could not validate session for narration.", error);
+    await reportError("Could not validate session for narration.", error, {
+      area: "api/train/narration",
+    });
     return Response.json({ error: "Could not verify your session." }, { status: 500 });
   }
   if (!user) {
@@ -46,7 +49,9 @@ export async function POST(
   try {
     training = await getTraining(id, user.id);
   } catch (error) {
-    console.error("Could not load the training for narration.", error);
+    await reportError("Could not load the training for narration.", error, {
+      area: "api/train/narration",
+    });
     return Response.json({ error: "Could not load this training." }, { status: 500 });
   }
   if (!training) {
@@ -66,7 +71,9 @@ export async function POST(
   try {
     purchaseId = await consumeAudioCredit();
   } catch (error) {
-    console.error("Could not consume an audio credit.", error);
+    await reportError("Could not consume an audio credit.", error, {
+      area: "api/train/narration",
+    });
     return Response.json(
       { error: "Could not check your credits. Please try again." },
       { status: 500 },
@@ -107,7 +114,10 @@ export async function POST(
 
     const message =
       error instanceof Error ? error.message : "Audio could not be generated.";
-    console.error(`Narration failed for training ${training.id}.`, error);
+    await reportError(`Narration failed for training ${training.id}.`, error, {
+      area: "api/train/narration",
+      extra: { trainingId: training.id },
+    });
     return Response.json(
       { error: `${message} Your credit was returned.` },
       { status: 502 },

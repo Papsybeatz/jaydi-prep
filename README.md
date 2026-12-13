@@ -132,6 +132,24 @@ Set the webhook endpoint in the Stripe dashboard to
 | `TTS_MODEL` | Optional speech model override (default `tts-1`) |
 | `TTS_VOICE` | Optional speech voice override (default `alloy`) |
 | `TTS_FORMAT` | Must be `mp3` (default); other formats are refused |
+| `SENTRY_DSN` | Optional. Server-side Sentry DSN; unset = monitoring off |
+| `NEXT_PUBLIC_SENTRY_DSN` | Optional. Browser Sentry DSN; unset = monitoring off |
+
+## Error monitoring (Sentry)
+
+Error monitoring is optional and **inert without a DSN**: no SDK initialisation,
+no network calls, no console output. Set `SENTRY_DSN` (server) and
+`NEXT_PUBLIC_SENTRY_DSN` (browser) in Vercel to turn it on. Traces are sampled at
+`0.1`, PII/body/cookie collection is off, and session replay is not enabled.
+
+Unhandled server errors in route handlers are reported automatically by
+`onRequestError`; handled failures that currently only `console.error` (PDF/DOCX
+extraction, lecture generation, narration/TTS, teaser synthesis, analytics
+writes, the Stripe webhook write) go through `src/lib/monitoring.ts`. Expected
+validation errors (400/401/404/429) are not reported.
+
+Full setup, source-map notes and the "is it working?" check live in
+[docs/monitoring.md](docs/monitoring.md).
 ## Choosing an AI provider
 
 Jaydi is not tied to one vendor. Lecture text goes to any provider that speaks

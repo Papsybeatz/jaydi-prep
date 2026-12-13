@@ -10,6 +10,7 @@ import {
   createSupabaseAdminClient,
   ServiceRoleConfigurationError,
 } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/monitoring";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,7 +77,9 @@ export async function POST(request: Request): Promise<Response> {
       return new Response(error.message, { status: 503 });
     }
     // 500 makes Stripe retry, which is what we want for a transient failure.
-    console.error("Could not record a completed checkout session.", error);
+    await reportError("Could not record a completed checkout session.", error, {
+      area: "api/stripe/webhook",
+    });
     return new Response("Could not record the purchase.", { status: 500 });
   }
 

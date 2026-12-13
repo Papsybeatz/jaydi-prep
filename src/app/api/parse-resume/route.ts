@@ -5,6 +5,7 @@ import {
   extractPdfText,
   validateExtractedLength,
 } from "@/lib/resume/extract";
+import { reportError } from "@/lib/monitoring";
 
 export const runtime = "nodejs";
 
@@ -24,7 +25,9 @@ export async function POST(request: Request): Promise<Response> {
     return await handleParseResume(request);
   } catch (error) {
     // Last line of defence: the client always gets JSON, never an empty body.
-    console.error("Unhandled error while parsing an uploaded resume.", error);
+    await reportError("Unhandled error while parsing an uploaded resume.", error, {
+      area: "api/parse-resume",
+    });
     return jsonResponse(
       { error: "Something went wrong while reading your resume. Please try again." },
       500,
@@ -42,7 +45,9 @@ async function handleParseResume(request: Request): Promise<Response> {
     if (error instanceof SupabaseConfigurationError) {
       return jsonResponse({ error: error.message }, 503);
     }
-    console.error("Could not validate session for resume upload.", error);
+    await reportError("Could not validate session for resume upload.", error, {
+      area: "api/parse-resume",
+    });
     return jsonResponse({ error: "Could not verify your session." }, 500);
   }
 

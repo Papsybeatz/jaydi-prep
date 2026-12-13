@@ -1,19 +1,15 @@
 const nextConfig = {
-  // `pdf-parse` and `pdfjs-dist` must stay unbundled: the pdf.js Node build loads
-  // its worker, fonts, cmaps and wasm from real files next to itself with a
-  // runtime dynamic `import()`, which a bundled copy cannot resolve.
-  serverExternalPackages: ["pdf-parse", "pdfjs-dist"],
-  // Those files are only reached through runtime code that the bundler cannot
-  // see, so force them into the resume-parsing function bundle. Without this the
-  // deployed function can be missing `pdfjs-dist` entirely and crash on import,
-  // which Vercel serves as an empty 500 body.
+  // `unpdf` must stay unbundled: it ships its own serverless PDF.js build and
+  // loads parts of its own dist/ tree at runtime, which a bundled copy cannot
+  // resolve. It needs no worker file, cmaps, standard-fonts directory or native
+  // canvas polyfills, so this is the only PDF package the function needs.
+  serverExternalPackages: ["unpdf"],
+  // Belt and braces: the PDF reader is reached through runtime code the bundler
+  // cannot fully see, so force the whole package into the resume function.
   outputFileTracingIncludes: {
     "/api/parse-resume": [
-      "./node_modules/pdfjs-dist/legacy/build/pdf.mjs",
-      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
-      "./node_modules/pdfjs-dist/package.json",
-      "./node_modules/pdf-parse/dist/**/*",
-      "./node_modules/pdf-parse/package.json",
+      "./node_modules/unpdf/dist/**/*",
+      "./node_modules/unpdf/package.json",
     ],
   },
   async redirects() {

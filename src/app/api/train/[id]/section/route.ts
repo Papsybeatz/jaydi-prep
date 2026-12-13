@@ -11,6 +11,7 @@ import {
 import { getTraining, setTrainingSections } from "@/lib/db/trainings";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
+import { reportError } from "@/lib/monitoring";
 
 export const runtime = "nodejs";
 // One section fits comfortably in 60s; the LLM abort fires at 45s so a slow
@@ -57,7 +58,9 @@ export async function POST(
     if (error instanceof SupabaseConfigurationError) {
       return jsonResponse({ error: error.message }, 503);
     }
-    console.error("Could not validate session for section generation.", error);
+    await reportError("Could not validate session for section generation.", error, {
+      area: "api/train/section",
+    });
     return jsonResponse({ error: "Could not verify your session." }, 500);
   }
   if (!user) {
@@ -85,7 +88,9 @@ export async function POST(
   try {
     training = await getTraining(id, user.id);
   } catch (error) {
-    console.error("Could not load the training for section generation.", error);
+    await reportError("Could not load the training for section generation.", error, {
+      area: "api/train/section",
+    });
     return jsonResponse({ error: "Could not load this training." }, 500);
   }
   if (!training) {
@@ -107,10 +112,16 @@ export async function POST(
       return jsonResponse({ error: error.message }, 503);
     }
     if (error instanceof LectureGenerationError) {
-      console.error(`Lecture section "${section.id}" failed.`, error);
+      await reportError(`Lecture section "${section.id}" failed.`, error, {
+        area: "api/train/section",
+        extra: { sectionId: section.id, trainingId: id },
+      });
       return jsonResponse({ error: error.message }, 502);
     }
-    console.error(`Unexpected failure generating section "${section.id}".`, error);
+    await reportError(`Unexpected failure generating section "${section.id}".`, error, {
+      area: "api/train/section",
+      extra: { sectionId: section.id, trainingId: id },
+    });
     return jsonResponse({ error: "Failed to generate this section." }, 500);
   }
 
@@ -123,7 +134,9 @@ export async function POST(
   try {
     await setTrainingSections(id, user.id, sections, lectureText);
   } catch (error) {
-    console.error("Could not save the generated lecture section.", error);
+    await reportError("Could not save the generated lecture section.", error, {
+      area: "api/train/section",
+    });
     return jsonResponse({ error: "Failed to save this section." }, 500);
   }
 
