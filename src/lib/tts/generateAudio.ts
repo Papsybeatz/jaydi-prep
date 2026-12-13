@@ -129,7 +129,7 @@ function resolveTtsEndpoint(baseUrl: string): string {
  * Concatenating the raw bodies would embed a tag mid-file, so strip the tag
  * from every chunk before joining them.
  */
-function stripId3v2(buffer: Buffer): Buffer {
+export function stripId3v2(buffer: Buffer): Buffer {
   if (
     buffer.length < 10 ||
     buffer[0] !== 0x49 || // "I"
@@ -147,6 +147,16 @@ function stripId3v2(buffer: Buffer): Buffer {
   const end = 10 + size;
 
   return end < buffer.length ? buffer.subarray(end) : buffer;
+}
+
+/**
+ * Join MP3 segments into one playable file. Every segment has its ID3v2 tag
+ * removed first, because a tag in the middle of a file breaks playback. Kept
+ * separate from generateAudio so the multi-request narration route assembles
+ * stored parts with exactly the same rules as the single-shot path.
+ */
+export function joinMp3Segments(segments: Buffer[]): Buffer {
+  return Buffer.concat(segments.map((segment) => stripId3v2(segment)));
 }
 
 /**

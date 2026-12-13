@@ -97,3 +97,86 @@ export async function trainingAudioObjectExists(path: string): Promise<boolean> 
 
   return (data ?? []).some((object) => object.name === name);
 }
+
+/**
+ * A full lecture is narrated in parts, each in its own object, because a single
+ * serverless request cannot synthesise ~19k characters of speech inside its
+ * timeout. The zero-padded index keeps a storage listing in play order, which
+ * is what makes parts discoverable without a database column: the objects
+ * themselves are the state.
+ */
+export const NARRATION_PART_INDEX_WIDTH = 2;
+
+export function trainingAudioPartPath(
+  userId: string,
+  trainingId: string,
+  index: number,
+): string {
+  const label = String(index).padStart(NARRATION_PART_INDEX_WIDTH, "0");
+  return `${userId}/${trainingId}-part-${label}.mp3`;
+}
+
+function partPrefix(trainingId: string): string {
+  return `${trainingId}-part-`;
+}
+
+/**
+ * Indexes of the parts that already exist for a training, in ascending order.
+ * A missing part is simply absent from this list, so "resume" is the same
+ * question as "which indexes did the listing return".
+ */
+export async function listTrainingAudioPartIndexes(
+  userId: string,
+  trainingId: string,
+): Promise<number[]> {
+  const prefix = partPrefix(trainingId);
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.storage
+    .from(TRAINING_AUDIO_BUCKET)
+    .list(userId, { search: prefix, limit: 1000 });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? [])
+    .map((object) => object.name)
+    .filter((name) => name.startsWith(prefix) && name.endsWith(".mp3"))
+    .map((name) => Number(name.slice(prefix.length, -".mp3".length)))
+    .filter((index) => Number.isInteger(index) && index >= 0)
+    .sort((left, right) => left - right);
+}
+
+/** Byte contents of a stored object. Used to join narration parts. */
+export async function downloadTrainingAudio(path: string): Promise<Buffer> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.storage
+    .from(TRAINING_AUDIO_BUCKET)
+    .download(path);
+
+  if (error) {
+    throw error;
+  }
+  if (!data) {
+    throw new Error("Supabase returned no data for a stored audio object.");
+  }
+
+  return Buffer.from(await data.arrayBuffer());
+}
+
+/** Remove several objects in one call (parts after a successful finalise). */
+export async function removeTrainingAudioObjects(paths: string[]): Promise<void> {
+  const clean = paths.filter(Boolean);
+  if (clean.length === 0) {
+    return;
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.storage
+    .from(TRAINING_AUDIO_BUCKET)
+    .remove(clean);
+
+  if (error) {
+    throw error;
+  }
+}

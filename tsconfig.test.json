@@ -2,14 +2,19 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
     "module": "commonjs",
     "moduleResolution": "node",
     "noEmit": false,
     "incremental": false,
     "outDir": "/tmp/jaydi-test-tts",
     "rootDir": "src",
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "src/lib/limits.ts",
@@ -23,6 +28,7 @@
     "src/lib/analytics/events.ts",
     "src/app/pricing/pricing-copy.ts",
     "src/app/training/[id]/audio-copy.ts",
-    "src/app/training/[id]/bottom-prompt-copy.ts"
+    "src/app/training/[id]/bottom-prompt-copy.ts",
+    "src/lib/tts/narrationParts.ts"
   ]
 }
