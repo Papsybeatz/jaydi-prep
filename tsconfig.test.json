@@ -16,6 +16,7 @@
     "src/lib/auth/callback-params.ts",
     "src/lib/auth/callback-cookies.ts",
     "src/lib/auth/safe-next-path.ts",
+    "src/lib/auth/auth-card-model.ts",
     "src/lib/tts/chunkText.ts",
     "src/lib/tts/generateAudio.ts",
     "src/lib/tts/teaser.ts",

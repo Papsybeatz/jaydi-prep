@@ -2,17 +2,16 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Fragment, Suspense, useEffect, useState } from "react";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import {
   confirmationErrorMessage,
   RESET_REQUEST_CONFIRMATION_MESSAGE,
 } from "@/lib/auth/callback-params";
+import { getAuthCardModel, type AuthMode } from "@/lib/auth/auth-card-model";
 import { safeNextPath } from "@/lib/auth/safe-next-path";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./auth.module.css";
-
-type AuthMode = "signin" | "signup" | "request-reset";
 
 const RESET_PASSWORD_PATH = "/auth/reset-password";
 
@@ -25,6 +24,7 @@ function AuthForm() {
   const [mode, setMode] = useState<AuthMode>("signin");
   const isSignUp = mode === "signup";
   const isRequestReset = mode === "request-reset";
+  const card = getAuthCardModel(mode);
   const [showSignInAction, setShowSignInAction] = useState(hasConfirmationError);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -146,73 +146,39 @@ function AuthForm() {
           <span className={styles.brandMark}>✦</span>
           jaydi<span>.</span>
         </Link>
-        <p className={styles.eyebrow}>YOUR INTERVIEW COACH</p>
-        <h1 id="auth-title">
-          {isRequestReset
-            ? "Reset your password"
-            : isSignUp
-              ? "Create your account"
-              : "Welcome back"}
-        </h1>
-        <p className={styles.description}>
-          {isRequestReset
-            ? "Enter the email you signed up with and we’ll send you a link to choose a new password."
-            : isSignUp
-              ? "Save your training privately and pick up whenever you’re ready."
-              : "Sign in to continue to your private training workspace."}
-        </p>
+        <p className={styles.eyebrow}>{card.eyebrow}</p>
+        <h1 id="auth-title">{card.heading}</h1>
+        <p className={styles.description}>{card.description}</p>
 
-        {isRequestReset ? (
-          <form className={styles.form} onSubmit={handleSubmit}>
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-            {errorMessage && <p className={styles.error} role="alert">{errorMessage}</p>}
-            {statusMessage && <p className={styles.status} role="status">{statusMessage}</p>}
-            <button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Sending…" : "Send reset link"}
-            </button>
-          </form>
-        ) : (
-          <form className={styles.form} onSubmit={handleSubmit}>
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              minLength={8}
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            {errorMessage && <p className={styles.error} role="alert">{errorMessage}</p>}
-            {statusMessage && <p className={styles.status} role="status">{statusMessage}</p>}
-            <button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? "Please wait…"
-                : isSignUp
-                  ? "Create account"
-                  : "Sign in"}
-            </button>
-          </form>
-        )}
+        {/* One form for every mode. The field list comes from the card model,
+            so a mode can never render two password inputs. */}
+        <form className={styles.form} onSubmit={handleSubmit}>
+          {card.fields.map((field) => (
+            <Fragment key={field.id}>
+              <label htmlFor={field.id}>{field.label}</label>
+              <input
+                id={field.id}
+                type={field.type}
+                autoComplete={field.autoComplete}
+                minLength={field.minLength}
+                required={field.required}
+                value={field.id === "email" ? email : password}
+                onChange={(event) =>
+                  field.id === "email"
+                    ? setEmail(event.target.value)
+                    : setPassword(event.target.value)
+                }
+              />
+            </Fragment>
+          ))}
+          {errorMessage && <p className={styles.error} role="alert">{errorMessage}</p>}
+          {statusMessage && <p className={styles.status} role="status">{statusMessage}</p>}
+          <button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? card.pendingSubmitLabel : card.submitLabel}
+          </button>
+        </form>
 
-        {!isSignUp && !isRequestReset && (
+        {card.showForgotPassword && (
           <p className={styles.forgotPassword}>
             <button
               type="button"
@@ -244,36 +210,19 @@ function AuthForm() {
           </p>
         )}
 
-        {isRequestReset ? (
-          <p className={styles.switchMode}>
-            Remembered it?{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signin");
-                setEmail("");
-                resetMessages();
-              }}
-            >
-              Back to sign in
-            </button>
-          </p>
-        ) : (
-          <p className={styles.switchMode}>
-            {isSignUp ? "Already have an account?" : "New to Jaydi?"}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setMode(isSignUp ? "signin" : "signup");
-                setShowSignInAction(false);
-                setErrorMessage("");
-                setStatusMessage("");
-              }}
-            >
-              {isSignUp ? "Sign in" : "Create an account"}
-            </button>
-          </p>
-        )}
+        <p className={styles.switchMode}>
+          {card.switchPrompt}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setMode(card.switchTarget);
+              if (card.clearEmailOnSwitch) setEmail("");
+              resetMessages();
+            }}
+          >
+            {card.switchLabel}
+          </button>
+        </p>
         <Link className={styles.backLink} href="/">Back to Jaydi</Link>
       </section>
     </main>
