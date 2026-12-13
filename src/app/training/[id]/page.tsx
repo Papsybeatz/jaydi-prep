@@ -141,9 +141,12 @@ export default async function TrainingPage({
               Your browser does not support audio playback.
             </audio>
             <p className={styles.audioDownload}>
-              <a download="jaydi-training.mp3" href={audioUrl}>
-                Download audio
-              </a>
+              {/*
+                Playback stays on the signed URL for instant start; the download
+                goes through our own route, because a browser ignores `download`
+                on a cross-origin link and would save the storage UUID instead.
+              */}
+              <a href={`/api/train/${training.id}/audio`}>Download audio</a>
             </p>
           </section>
         ) : hasLecture ? (

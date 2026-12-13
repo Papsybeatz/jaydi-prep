@@ -29,6 +29,7 @@
     "src/app/pricing/pricing-copy.ts",
     "src/app/training/[id]/audio-copy.ts",
     "src/app/training/[id]/bottom-prompt-copy.ts",
-    "src/lib/tts/narrationParts.ts"
+    "src/lib/tts/narrationParts.ts",
+    "src/lib/downloads/audioFilename.ts"
   ]
 }
