@@ -5,9 +5,13 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const dist = process.env.JAYDI_TTS_TEST_DIST || "/tmp/jaydi-test-tts";
 
-const { synthesizeSpeech, isTtsConfigured, TtsGenerationError } = require(
-  `${dist}/lib/tts/generateAudio.js`,
-);
+const {
+  synthesizeSpeech,
+  generateAudio,
+  isTtsConfigured,
+  TtsGenerationError,
+  NARRATION_DEADLINE_MS,
+} = require(`${dist}/lib/tts/generateAudio.js`);
 const { teaserText, handleTeaser, TEASER_MAX_CHARS } = require(
   `${dist}/lib/tts/teaser.js`,
 );
@@ -179,43 +183,320 @@ test("a second teaser request reuses the stored object without another synthesiz
 
 // --- (d) provider failures are readable JSON --------------------------------
 
-for (const status of [401, 429]) {
-  test(`provider ${status} surfaces a readable JSON error, never an empty body`, async () => {
-    resetTtsEnv();
-    process.env.TTS_API_KEY = "test-key";
-    mockFetch(
-      () =>
-        new Response("provider detail", {
-          status,
-          headers: { "content-type": "text/plain" },
-        }),
-    );
+test("provider 401 surfaces a readable JSON error, never an empty body", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+  mockFetch(
+    () =>
+      new Response("provider detail", {
+        status: 401,
+        headers: { "content-type": "text/plain" },
+      }),
+  );
 
-    const { deps } = makeDeps();
-    const response = await handleTeaser(TRAINING_ID, deps);
+  const { deps } = makeDeps();
+  const response = await handleTeaser(TRAINING_ID, deps);
 
-    assert.equal(response.status, 502);
-    const body = await response.json();
-    assert.equal(typeof body.error, "string");
-    assert.ok(body.error.length > 0);
-    assert.equal(body.configured, true);
-    if (status === 401) {
-      assert.match(body.error, /401|API key/);
-    } else {
-      assert.match(body.error, /429|rate/i);
-    }
-  });
+  assert.equal(response.status, 502);
+  const body = await response.json();
+  assert.equal(typeof body.error, "string");
+  assert.ok(body.error.length > 0);
+  assert.equal(body.configured, true);
+  assert.match(body.error, /401|API key/);
+});
+
+// --- (f) 429 classification + bounded retries -------------------------------
+
+function fastSpeechOptions() {
+  const sleeps = [];
+  return {
+    sleeps,
+    options: {
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+      now: () => 0,
+    },
+  };
 }
+
+function rateLimitResponse(headers = {}) {
+  return Response.json(
+    {
+      error: {
+        message: "Rate limit reached for requests.",
+        type: "requests",
+        code: "rate_limit_exceeded",
+      },
+    },
+    { status: 429, headers },
+  );
+}
+
+function quotaResponse() {
+  return Response.json(
+    {
+      error: {
+        message:
+          "You exceeded your current quota, please check your plan and billing details.",
+        type: "insufficient_quota",
+        code: "insufficient_quota",
+      },
+    },
+    { status: 429 },
+  );
+}
+
+test("429 insufficient_quota is final: one request, no retry, credit message", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  const calls = mockFetch(() => quotaResponse());
+  const { sleeps, options } = fastSpeechOptions();
+
+  await assert.rejects(
+    () => synthesizeSpeech("Hello.", options),
+    (error) => {
+      assert.ok(error instanceof TtsGenerationError);
+      assert.match(error.message, /no remaining credit/i);
+      assert.match(error.message, /billing credit/i);
+      // Never echo the provider body to the caller.
+      assert.doesNotMatch(error.message, /exceeded your current quota/i);
+      return true;
+    },
+  );
+
+  assert.equal(calls.length, 1, "quota exhaustion must not be retried");
+  assert.equal(sleeps.length, 0, "no backoff sleep on a non-transient 429");
+});
+
+test("429 rate_limit retries once and returns the audio on the second attempt", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  let attempt = 0;
+  const calls = mockFetch(() => {
+    attempt += 1;
+    return attempt === 1 ? rateLimitResponse() : mp3Response();
+  });
+  const { sleeps, options } = fastSpeechOptions();
+
+  const audio = await synthesizeSpeech("Hello.", options);
+
+  assert.equal(calls.length, 2);
+  assert.equal(sleeps.length, 1);
+  assert.ok(sleeps[0] >= 1000 && sleeps[0] < 1300);
+  assert.ok(audio.data.length > 0);
+  assert.equal(audio.contentType, "audio/mpeg");
+});
+
+test("429 rate_limit three times stops after three requests with the rate-limit message", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  const calls = mockFetch(() => rateLimitResponse());
+  const { sleeps, options } = fastSpeechOptions();
+
+  await assert.rejects(
+    () => synthesizeSpeech("Hello.", options),
+    (error) => {
+      assert.ok(error instanceof TtsGenerationError);
+      assert.match(error.message, /rate-limiting requests right now/i);
+      assert.match(error.message, /try again in a minute/i);
+      assert.doesNotMatch(error.message, /429/);
+      assert.doesNotMatch(error.message, /insufficient_quota/);
+      return true;
+    },
+  );
+
+  assert.equal(calls.length, 3, "one initial attempt plus two retries");
+  assert.equal(sleeps.length, 2);
+});
+
+test("Retry-After is honoured and capped, and later retries fall back to backoff", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  let attempt = 0;
+  const calls = mockFetch(() => {
+    attempt += 1;
+    if (attempt === 1) {
+      return rateLimitResponse({ "Retry-After": "7" });
+    }
+    if (attempt === 2) {
+      return rateLimitResponse({ "Retry-After": "120" });
+    }
+    return mp3Response();
+  });
+  const { sleeps, options } = fastSpeechOptions();
+
+  await synthesizeSpeech("Hello.", options);
+
+  assert.equal(calls.length, 3);
+  assert.deepEqual(sleeps, [7000, 10000], "seconds honoured, then capped at 10s");
+});
+
+test("Retry-After as an HTTP date is converted to a wait", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  let attempt = 0;
+  const calls = mockFetch(() => {
+    attempt += 1;
+    return attempt === 1
+      ? rateLimitResponse({ "Retry-After": "Thu, 01 Jan 1970 00:00:05 GMT" })
+      : mp3Response();
+  });
+  const { sleeps, options } = fastSpeechOptions();
+
+  await synthesizeSpeech("Hello.", options);
+
+  assert.equal(calls.length, 2);
+  assert.deepEqual(sleeps, [5000]);
+});
+
+test("a 401 is never retried", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  const calls = mockFetch(
+    () => new Response("nope", { status: 401, headers: { "content-type": "text/plain" } }),
+  );
+  const { sleeps, options } = fastSpeechOptions();
+
+  await assert.rejects(
+    () => synthesizeSpeech("Hello.", options),
+    (error) => {
+      assert.ok(error instanceof TtsGenerationError);
+      assert.match(error.message, /API key/);
+      assert.match(error.message, /401/);
+      return true;
+    },
+  );
+
+  assert.equal(calls.length, 1);
+  assert.equal(sleeps.length, 0);
+});
+
+test("a 5xx is retried, and retries stay per chunk", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  const firstChunk = "Alpha ".repeat(600);
+  const secondChunk = "Bravo ".repeat(600);
+  const text = `${firstChunk}\n\n${secondChunk}`;
+
+  let attempt = 0;
+  const calls = mockFetch(() => {
+    attempt += 1;
+    if (attempt === 1) {
+      return mp3Response();
+    }
+    if (attempt === 2) {
+      return new Response("boom", { status: 503 });
+    }
+    return mp3Response();
+  });
+  const { sleeps, options } = fastSpeechOptions();
+
+  await generateAudio(text, options);
+
+  assert.equal(calls.length, 3, "chunk 1 once, chunk 2 twice");
+  const inputs = calls.map((call) => JSON.parse(call.init.body).input);
+  assert.ok(inputs[0].includes("Alpha"));
+  assert.ok(inputs[1].includes("Bravo"));
+  assert.equal(inputs[1], inputs[2], "the already-synthesized chunk is not re-requested");
+  assert.equal(sleeps.length, 1);
+});
+
+test("the deadline guard stops work before the serverless budget runs out", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  let clock = 0;
+  const calls = mockFetch(() => {
+    const audio = mp3Response();
+    // The first chunk eats the whole budget; the next chunk must not start.
+    clock = NARRATION_DEADLINE_MS + 1_000;
+    return audio;
+  });
+
+  await assert.rejects(
+    () => generateAudio(longLecture(), { now: () => clock }),
+    (error) => {
+      assert.ok(error instanceof TtsGenerationError);
+      assert.match(error.message, /took too long/i);
+      return true;
+    },
+  );
+
+  assert.equal(calls.length, 1, "no new chunk is started after the deadline");
+});
+
+test("a retry that would cross the deadline fails cleanly instead of waiting", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  const calls = mockFetch(() => rateLimitResponse({ "Retry-After": "30" }));
+  const sleeps = [];
+
+  await assert.rejects(
+    () =>
+      synthesizeSpeech("Hello.", {
+        sleep: async (ms) => {
+          sleeps.push(ms);
+        },
+        now: () => 0,
+        budgetMs: 5_000,
+      }),
+    (error) => {
+      assert.ok(error instanceof TtsGenerationError);
+      assert.match(error.message, /took too long/i);
+      return true;
+    },
+  );
+
+  assert.equal(calls.length, 1);
+  assert.equal(sleeps.length, 0, "a wait longer than the budget is never started");
+});
+
+test("the teaser surfaces the same classified 429 messages", async () => {
+  resetTtsEnv();
+  process.env.TTS_API_KEY = "test-key";
+
+  const quotaCalls = mockFetch(() => quotaResponse());
+  const { options } = fastSpeechOptions();
+  const quotaTeaser = await handleTeaser(
+    TRAINING_ID,
+    makeDeps({ synthesize: (text) => synthesizeSpeech(text, options) }).deps,
+  );
+  assert.equal(quotaTeaser.status, 502);
+  const quotaBody = await quotaTeaser.json();
+  assert.match(quotaBody.error, /no remaining credit/i);
+  assert.equal(quotaCalls.length, 1);
+
+  const rateCalls = mockFetch(() => rateLimitResponse());
+  const rateTeaser = await handleTeaser(
+    TRAINING_ID,
+    makeDeps({ synthesize: (text) => synthesizeSpeech(text, options) }).deps,
+  );
+  assert.equal(rateTeaser.status, 502);
+  const rateBody = await rateTeaser.json();
+  assert.match(rateBody.error, /rate-limiting requests right now/i);
+  assert.equal(rateCalls.length, 3);
+});
 
 test("synthesizeSpeech rejects with a TtsGenerationError, not an empty error", async () => {
   resetTtsEnv();
   process.env.TTS_API_KEY = "test-key";
-  mockFetch(() => new Response("", { status: 500 }));
+  const calls = mockFetch(() => new Response("", { status: 500 }));
+  const { options } = fastSpeechOptions();
 
   await assert.rejects(
-    () => synthesizeSpeech("Hello."),
+    () => synthesizeSpeech("Hello.", options),
     (error) => error instanceof TtsGenerationError && error.message.length > 0,
   );
+  assert.equal(calls.length, 3, "5xx is transient and retried twice");
 });
 
 // --- (e) not configured ------------------------------------------------------

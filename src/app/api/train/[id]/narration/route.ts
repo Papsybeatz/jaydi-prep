@@ -7,7 +7,10 @@ import {
 } from "@/lib/storage/trainingAudio";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
-import { TtsConfigurationError } from "@/lib/tts/generateAudio";
+import {
+  NARRATION_DEADLINE_MS,
+  TtsConfigurationError,
+} from "@/lib/tts/generateAudio";
 import { reportError } from "@/lib/monitoring";
 
 export const runtime = "nodejs";
@@ -93,7 +96,11 @@ export async function POST(
 
   try {
     const { generateAudio } = await import("@/lib/tts/generateAudio");
-    const audio = await generateAudio(training.lectureText);
+    // Cap the work below maxDuration so a failure still returns JSON and can
+    // refund the credit instead of the platform killing the function.
+    const audio = await generateAudio(training.lectureText, {
+      budgetMs: NARRATION_DEADLINE_MS,
+    });
     const path = trainingAudioPath(user.id, training.id);
     await uploadTrainingAudio(path, audio.data, audio.contentType);
     await setTrainingAudioPath(training.id, user.id, path);
