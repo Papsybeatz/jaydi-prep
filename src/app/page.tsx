@@ -286,11 +286,10 @@ export default function Home() {
             <span>Saved resumes</span>
             <span className={styles.comingSoon}>SOON</span>
           </div>
-          <div className={styles.upcomingLink}>
+          <Link className={styles.sideLink} href="/history">
             <Icon name="briefcase" size={17} />
             <span>Saved roles</span>
-            <span className={styles.comingSoon}>SOON</span>
-          </div>
+          </Link>
           <div className={styles.upcomingLink}>
             <Icon name="spark" size={17} />
             <span>AI feedback</span>

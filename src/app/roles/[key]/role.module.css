@@ -1,0 +1,114 @@
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 40px 24px 96px;
+  color: #1f2a1f;
+  font-size: 16px;
+}
+
+.backLink {
+  color: #586158;
+  font-size: 15px;
+}
+
+.backLink:hover {
+  color: #1f2a1f;
+}
+
+.hero {
+  margin: 24px 0 36px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: #586158;
+  font-size: 15px;
+}
+
+.pill {
+  border: 1px solid #ecdfc4;
+  border-radius: 999px;
+  background: #fbf6ec;
+  color: #6b5a33;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 3px 9px;
+}
+
+.section {
+  margin-top: 32px;
+}
+
+.sectionTitle {
+  margin: 0 0 6px;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.sectionNote {
+  margin: 0 0 14px;
+  color: #586158;
+  font-size: 14px;
+}
+
+.prose {
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #e0e5de;
+  border-radius: 12px;
+  background: #ffffff;
+  font-size: 16px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trainings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trainingCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid #e0e5de;
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: #ffffff;
+  color: inherit;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.trainingCard:hover {
+  border-color: #9a2638;
+  background: #fbfbf9;
+}
+
+.trainingDate {
+  font-weight: 650;
+}
+
+.trainingMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: #586158;
+  font-size: 14px;
+}
