@@ -1,0 +1,144 @@
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+  color: #1f2a1f;
+  font-size: 16px;
+}
+
+.backLink {
+  color: #586158;
+  font-size: 15px;
+}
+
+.backLink:hover {
+  color: #1f2a1f;
+}
+
+.title {
+  margin: 24px 0 8px;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  margin: 0 0 28px;
+  color: #586158;
+}
+
+.empty {
+  border: 1px solid #e0e5de;
+  border-radius: 12px;
+  padding: 24px;
+  color: #586158;
+}
+
+.empty a {
+  color: #9a2638;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  border: 1px solid #e0e5de;
+  border-radius: 12px;
+  padding: 20px;
+  background: #ffffff;
+}
+
+.preview {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.cardMeta,
+.cardDates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: #586158;
+  font-size: 14px;
+}
+
+.cardMeta {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.cardDates {
+  margin-top: 6px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.useButton {
+  border: 1px solid #9a2638;
+  border-radius: 9px;
+  background: #9a2638;
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 9px 16px;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.useButton:hover {
+  background: #7d1d2c;
+  border-color: #7d1d2c;
+}
+
+.useButton:focus-visible {
+  outline: 2px solid #1f2a1f;
+  outline-offset: 2px;
+}
+
+.full {
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+
+.fullToggle {
+  color: #586158;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 0;
+  list-style-position: outside;
+}
+
+.fullToggle:hover {
+  color: #1f2a1f;
+}
+
+.fullText {
+  margin: 8px 0 0;
+  border: 1px solid #e0e5de;
+  border-radius: 9px;
+  background: #fbfbf9;
+  color: #1f2a1f;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  max-height: 320px;
+  overflow: auto;
+  padding: 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

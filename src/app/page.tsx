@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import AccountControls from "@/app/auth/account-controls";
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
 import { formatSectionProgress } from "@/lib/ai/sectionLoop";
 import { requestSection, runSectionLoop } from "@/lib/ai/sectionLoop";
 import { LEGAL } from "@/lib/legal";
+import { takePendingResume } from "@/lib/pendingResume";
 import styles from "./page.module.css";
 
 type TrainResponse = {
@@ -97,6 +98,28 @@ export default function Home() {
   } | null>(null);
   const [coachNoteIndex, setCoachNoteIndex] = useState(0);
   const coachNote = coachNotes[coachNoteIndex];
+
+  // Pick up a resume chosen on /resumes ("Use this resume"). The key is removed
+  // immediately so a later visit never silently re-fills the field, and text the
+  // user has already typed always wins.
+  useEffect(() => {
+    // Deferred one microtask so the read happens after mount rather than during
+    // the effect body (which would cascade a render before paint).
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
+      const pending = takePendingResume();
+      if (!pending) {
+        return;
+      }
+      setResume((current) => (current.trim() === "" ? pending : current));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleResumeUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -282,20 +305,14 @@ export default function Home() {
 
         <div className={styles.sideSection}>
           <div className={styles.sideSectionTitle}>YOUR LIBRARY</div>
-          <div className={styles.upcomingLink}>
+          <Link className={styles.sideLink} href="/resumes">
             <Icon name="document" size={17} />
             <span>Saved resumes</span>
-            <span className={styles.comingSoon}>SOON</span>
-          </div>
+          </Link>
           <Link className={styles.sideLink} href="/history">
             <Icon name="briefcase" size={17} />
             <span>Saved roles</span>
           </Link>
-          <div className={styles.upcomingLink}>
-            <Icon name="spark" size={17} />
-            <span>AI feedback</span>
-            <span className={styles.comingSoon}>SOON</span>
-          </div>
         </div>
 
         <AccountControls />
