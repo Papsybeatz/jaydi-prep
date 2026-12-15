@@ -17,6 +17,7 @@
     ]
   },
   "include": [
+    "src/lib/roles.ts",
     "src/lib/limits.ts",
     "src/lib/auth/callback-params.ts",
     "src/lib/auth/callback-cookies.ts",
