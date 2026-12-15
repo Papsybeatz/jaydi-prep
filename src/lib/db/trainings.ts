@@ -10,6 +10,10 @@ export type Training = {
   sections: Record<string, string> | null;
   audioPath: string;
   createdAt: string;
+  /** When the owner last hand-edited lectureText; null on machine-written rows. */
+  lectureEditedAt: string | null;
+  /** When the current audio was finalised; null on audio from before this column. */
+  audioGeneratedAt: string | null;
 };
 
 export type NewTraining = {
@@ -73,6 +77,50 @@ export async function resetTrainingForRegeneration(
   const { error } = await supabase
     .from("trainings")
     .update({ sections: {}, lectureText: "" })
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw error;
+  }
+}
+
+/**
+ * Save a hand-edited lecture. Clearing `sections` is deliberate: the stored
+ * section map describes the machine-written text and would otherwise be
+ * re-appended over the edit by a later section write. The stamp is what marks
+ * the row complete — no model or speech call happens here.
+ */
+export async function setTrainingLectureText(
+  id: string,
+  userId: string,
+  lectureText: string,
+): Promise<string> {
+  const supabase = await createSupabaseServerClient();
+  const lectureEditedAt = new Date().toISOString();
+  const { error } = await supabase
+    .from("trainings")
+    .update({ lectureText, sections: {}, lectureEditedAt })
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw error;
+  }
+
+  return lectureEditedAt;
+}
+
+/** Stamp the final narration so staleness can be compared against an edit. */
+export async function setTrainingAudioGeneratedAt(
+  id: string,
+  userId: string,
+  audioGeneratedAt: string,
+): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("trainings")
+    .update({ audioGeneratedAt })
     .eq("id", id)
     .eq("user_id", userId);
 

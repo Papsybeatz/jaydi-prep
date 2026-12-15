@@ -7,7 +7,7 @@
  * wording of each section; the API assembles stored section bodies in this
  * order, which is what makes out-of-order section writes safe.
  *
- * Depth target: ~350-500 words per section (roughly 1,800-3,000 words total).
+ * Depth target: ~350-550 words per section (roughly 2,300-3,600 words total).
  */
 
 export type LectureSection = {
@@ -79,6 +79,14 @@ export const LECTURE_SECTIONS: readonly LectureSection[] = [
     targetWords: "350-450",
     instruction:
       "Turn the lecture into practice. Give 4-5 concrete drills the candidate can do in the days before the interview (for example a 2-minute spoken answer recorded on a phone, a whiteboard sketch, a story to rehearse), each with a clear success check. Name 3 stories from the candidate's real resume that they must have ready, with a one-line prompt for each and the point it should prove. Finish with 3-5 questions to ask the interviewer and a short 'the night before' checklist. Write 350-450 words.",
+  },
+  {
+    id: "execute-the-role",
+    title: "How to execute the role",
+    heading: "8. HOW TO EXECUTE THE ROLE",
+    targetWords: "400-550",
+    instruction:
+      "Turn everything above into the concrete plan this candidate would bring to the role, using this profession's own language. The same plan has to make sense for a backend engineer, a nurse, a marketing manager, a finance analyst or a teacher, so never assume software, a specific tool or a specific industry — use the vocabulary of the job description. Cover these in this exact order: (1) a sequenced first 30 / 60 / 90 days in this role, saying what they would do, learn and deliver in each window and why that order; (2) the one concrete system, process or artefact they would build or change first, with the specific reason it comes before everything else; (3) the components or workstreams that piece breaks into, named the way this profession names them, and what each one owns; (4) the trade-offs they would call out — build versus buy, speed versus correctness, centralise versus federate — expressed in this role's own terms rather than software terms; (5) how they would measure success, using the metrics or outcomes this role is actually judged on; (6) the two or three risks that would stop a good plan from working, each with the mitigation they would put in place; (7) a 60-second version of the plan written as something the candidate could say out loud in the interview room, first person, no bullet points. Ground it in this specific job description and the candidate's real experience; do not give generic career advice. Write 400-550 words.",
   },
 ] as const;
 

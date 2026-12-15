@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import AccountControls from "@/app/auth/account-controls";
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
+import { formatSectionProgress } from "@/lib/ai/sectionLoop";
 import { requestSection, runSectionLoop } from "@/lib/ai/sectionLoop";
 import { LEGAL } from "@/lib/legal";
 import styles from "./page.module.css";
@@ -462,8 +463,7 @@ export default function Home() {
               {progress && (
                 <div className={styles.generationProgress} role="status" aria-live="polite">
                   <p>
-                    Writing section {progress.index + 1} of {LECTURE_SECTIONS.length} —{" "}
-                    {progress.title}…
+                    {formatSectionProgress(progress.index, progress.title)}…
                   </p>
                   <div className={styles.progressTrack} aria-hidden="true">
                     <div
@@ -501,7 +501,7 @@ export default function Home() {
                   <Icon name="spark" size={17} />
                   {isSubmitting
                     ? progress
-                      ? `Writing section ${progress.index + 1} of ${LECTURE_SECTIONS.length}…`
+                      ? `${formatSectionProgress(progress.index)}…`
                       : "Getting your training ready…"
                     : "Generate training"}
                   {!isSubmitting && <Icon name="arrow" size={17} />}

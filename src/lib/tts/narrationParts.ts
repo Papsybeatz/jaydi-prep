@@ -5,6 +5,7 @@ import {
 } from "./generateAudio";
 import { chunkTextForSpeech } from "./chunkText";
 import { reportError } from "../monitoring";
+import { isNarrationStale } from "../trainings/audioStaleness";
 
 /**
  * A full lecture is ~19,000 characters, which is five speech requests at the
@@ -33,6 +34,9 @@ export type NarrationTraining = {
   id: string;
   lectureText: string;
   audioPath: string;
+  /** Null/undefined when the current audio predates staleness tracking. */
+  audioGeneratedAt?: string | null;
+  lectureEditedAt?: string | null;
 };
 
 export type NarrationDeps = {
@@ -52,6 +56,8 @@ export type NarrationDeps = {
   createUrl(path: string): Promise<string | null>;
   remove(paths: string[]): Promise<void>;
   setAudioPath(trainingId: string, userId: string, audioPath: string): Promise<void>;
+  /** Stamped after a successful finalise so the audio is known to be current. */
+  setAudioGeneratedAt(trainingId: string, userId: string, at: string): Promise<void>;
   consumeCredit(): Promise<string | null>;
 };
 
@@ -141,9 +147,12 @@ export async function planNarration(
   }
   const { user, training, chunks } = loaded;
   const totalParts = chunks.length;
+  const stale = isNarrationStale(training);
 
-  // Already narrated: hand back a fresh link instead of charging again.
-  if (training.audioPath) {
+  // Already narrated and still current: hand back a fresh link instead of
+  // charging again. Audio from an earlier version of the text is treated as
+  // absent, so the same flow re-synthesises it and spends one credit.
+  if (training.audioPath && !stale) {
     const audioUrl = await deps.createUrl(training.audioPath);
     return json({
       totalParts,
@@ -167,7 +176,10 @@ export async function planNarration(
     return json({ error: "Could not check which parts are ready." }, 500);
   }
 
-  const readyParts = existing.filter((index) => index < totalParts);
+  // Stale parts were narrated from the old text, so they are not reusable.
+  const readyParts = stale
+    ? []
+    : existing.filter((index) => index < totalParts);
   const ready = new Set(readyParts);
   const missing = missingIndexes(totalParts, ready);
 
@@ -197,6 +209,7 @@ export async function synthesizeNarrationPart(
   }
   const { user, training, chunks } = loaded;
   const totalParts = chunks.length;
+  const stale = isNarrationStale(training);
 
   let body: { index?: unknown };
   try {
@@ -234,7 +247,7 @@ export async function synthesizeNarrationPart(
     return json({ error: "Could not check which parts are ready." }, 500);
   }
 
-  if (existing.includes(index)) {
+  if (!stale && existing.includes(index)) {
     return json({ stored: true, cached: true, index, totalParts });
   }
 
@@ -338,9 +351,12 @@ export async function finalizeNarration(
   }
   const { user, training, chunks } = loaded;
   const totalParts = chunks.length;
+  const stale = isNarrationStale(training);
 
   // A repeat finalise is harmless: return the existing audio without charging.
-  if (training.audioPath) {
+  // Stale audio is the exception — the user asked to re-narrate, so it must be
+  // rebuilt and charged like any other narration.
+  if (training.audioPath && !stale) {
     const audioUrl = await deps.createUrl(training.audioPath);
     return json({
       audioUrl: audioUrl ?? undefined,
@@ -360,6 +376,8 @@ export async function finalizeNarration(
     return json({ error: "Could not check which parts are ready." }, 500);
   }
 
+  // Parts are the state: stale ones were overwritten in place by the part
+  // route, so whatever exists now is the current text's narration.
   const missing = missingIndexes(totalParts, new Set(existing));
 
   // Refuse before touching storage or credits: the client uses `missing` to
@@ -412,8 +430,13 @@ export async function finalizeNarration(
   let uploaded = false;
   let audioPathSet = false;
 
+  // Re-narrating stale audio overwrites an object the user can already play.
+  // If the rebuild fails, keep that row pointing at it rather than leaving the
+  // training with no audio at all.
+  const hadAudio = Boolean(training.audioPath);
+
   const rollback = async (): Promise<void> => {
-    if (audioPathSet) {
+    if (audioPathSet && !hadAudio) {
       try {
         await deps.setAudioPath(training.id, user.id, "");
       } catch (error) {
@@ -424,7 +447,7 @@ export async function finalizeNarration(
         });
       }
     }
-    if (uploaded) {
+    if (uploaded && !hadAudio) {
       await safeRemove(deps, [audioPath]);
     }
     // The parts are deliberately left in place so a retry needs no synthesis.
@@ -490,6 +513,18 @@ export async function finalizeNarration(
   // The audio is delivered and paid for; removing the parts is housekeeping.
   // A failure here must not turn a successful narration into an error.
   await safeRemove(deps, cleanupPaths);
+
+  // The audio now describes the current text. A failed stamp must not turn a
+  // successful, paid narration into an error: the user keeps what they paid for.
+  try {
+    await deps.setAudioGeneratedAt(training.id, user.id, new Date().toISOString());
+  } catch (error) {
+    await reportError("Could not stamp the narration timestamp.", error, {
+      area: "api/train/narration",
+      level: "warning",
+      extra: { trainingId: training.id },
+    });
+  }
 
   return json({ audioUrl, creditsCharged: 1, totalParts });
 }

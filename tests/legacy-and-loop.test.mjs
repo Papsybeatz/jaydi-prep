@@ -38,6 +38,28 @@ test("legacy: sections {} + non-empty text => actionable", () => {
   );
 });
 
+test("legacy: an edited lecture is complete, never actionable", () => {
+  assert.equal(
+    isLegacyTruncatedLecture({
+      sections: {},
+      lectureText: "Text the owner wrote by hand",
+      lectureEditedAt: "2026-12-15T09:00:00.000Z",
+    }),
+    false,
+  );
+});
+
+test("legacy: edited timestamp wins even if the text is empty", () => {
+  assert.equal(
+    isLegacyTruncatedLecture({
+      sections: {},
+      lectureText: "",
+      lectureEditedAt: "2026-12-15T09:00:00.000Z",
+    }),
+    false,
+  );
+});
+
 // --- Section loop reuse ----------------------------------------------------
 
 const TRAINING_ID = "11111111-1111-4111-8111-111111111111";
@@ -68,7 +90,7 @@ function makeServer({ failAt = -1 } = {}) {
   return { calls, saved, fetchImpl };
 }
 
-test("regenerate issues exactly 7 ordered section calls for the training id", async () => {
+test("regenerate issues one ordered section call per section for the training id", async () => {
   const server = makeServer();
   const outcome = await runSectionLoop({
     generateSection: (section) =>
@@ -80,7 +102,7 @@ test("regenerate issues exactly 7 ordered section calls for the training id", as
   });
 
   assert.equal(outcome.ok, true);
-  assert.equal(server.calls.length, 7);
+  assert.equal(server.calls.length, LECTURE_SECTIONS.length);
   assert.deepEqual(
     server.calls.map((call) => call.sectionId),
     LECTURE_SECTIONS.map((section) => section.id),
@@ -146,7 +168,7 @@ test("retry resumes at the failed index without re-running completed sections", 
     LECTURE_SECTIONS.slice(3).map((section) => section.id),
     "retry only requests the failed and remaining sections",
   );
-  assert.equal(retry.calls.length, 4);
+  assert.equal(retry.calls.length, LECTURE_SECTIONS.length - 3);
   for (const call of retry.calls) {
     assert.ok(
       !savedBeforeRetry.includes(call.sectionId),

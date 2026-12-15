@@ -34,13 +34,17 @@ function makeDeps({
   configured = true,
   failFinalUpload = false,
   credit = "purchase-1",
+  initialAudioPath = "",
+  audioGeneratedAt = null,
+  lectureEditedAt = null,
 } = {}) {
   const objects = new Map();
   const synthCalls = [];
   const consumed = [];
   const removed = [];
   const setAudioPathCalls = [];
-  let audioPath = "";
+  const audioStamps = [];
+  let audioPath = initialAudioPath;
 
   const deps = {
     getUser: async () => ({ id: USER_ID }),
@@ -48,6 +52,8 @@ function makeDeps({
       id: TRAINING_ID,
       lectureText: lecture,
       audioPath,
+      audioGeneratedAt,
+      lectureEditedAt,
     }),
     isConfigured: () => configured,
     synthesize: async (text) => {
@@ -97,6 +103,9 @@ function makeDeps({
       audioPath = next;
       setAudioPathCalls.push(next);
     },
+    setAudioGeneratedAt: async (_trainingId, _userId, at) => {
+      audioStamps.push(at);
+    },
     consumeCredit: async () => {
       if (credit instanceof Error) {
         throw credit;
@@ -116,6 +125,7 @@ function makeDeps({
     consumed,
     removed,
     setAudioPathCalls,
+    audioStamps,
     getAudioPath: () => audioPath,
   };
 }
@@ -406,4 +416,62 @@ test("a 19k-char lecture through plan → parts → finalize produces one MP3 eq
   assert.equal(final.length, partBuffers.reduce((sum, part) => sum + part.length, 0));
   assert.ok(final.equals(expected), "the final MP3 is the exact concatenation");
   assert.equal(objects.size, 1, "only the final object remains");
+});
+
+// --- audio staleness ---------------------------------------------------------
+
+test("finalize stamps audioGeneratedAt on the row after a successful narration", async () => {
+  const { deps, audioStamps } = makeDeps();
+
+  const planResponse = await planNarration(TRAINING_ID, deps);
+  const total = (await planResponse.json()).totalParts;
+  for (let index = 0; index < total; index += 1) {
+    await synthesizeNarrationPart(
+      TRAINING_ID,
+      new Request("http://localhost/narration/part", {
+        method: "POST",
+        body: JSON.stringify({ index }),
+      }),
+      deps,
+    );
+  }
+
+  const response = await finalizeNarration(TRAINING_ID, deps);
+  assert.equal(response.status, 200);
+  assert.equal(audioStamps.length, 1, "the timestamp is written exactly once");
+  assert.ok(!Number.isNaN(Date.parse(audioStamps[0])));
+});
+
+test("stale audio is re-narrated for one credit instead of returned as complete", async () => {
+  const { deps, consumed, synthCalls, getAudioPath } = makeDeps({
+    initialAudioPath: FINAL_PATH,
+    audioGeneratedAt: "2026-12-14T10:00:00.000Z",
+    lectureEditedAt: "2026-12-15T10:00:00.000Z",
+  });
+
+  const planResponse = await planNarration(TRAINING_ID, deps);
+  const plan = await planResponse.json();
+  assert.equal(plan.alreadyComplete, false);
+  assert.deepEqual(plan.readyParts, []);
+  assert.equal(plan.nextMissing, 0);
+
+  for (let index = 0; index < plan.totalParts; index += 1) {
+    const response = await synthesizeNarrationPart(
+      TRAINING_ID,
+      new Request("http://localhost/narration/part", {
+        method: "POST",
+        body: JSON.stringify({ index }),
+      }),
+      deps,
+    );
+    assert.equal((await response.json()).cached, false);
+  }
+
+  const before = synthCalls.length;
+  assert.equal(before, plan.totalParts, "every part is synthesised from the new text");
+
+  const finalized = await finalizeNarration(TRAINING_ID, deps);
+  assert.equal(finalized.status, 200);
+  assert.equal(consumed.length, 1, "exactly one credit for the update");
+  assert.equal(getAudioPath(), FINAL_PATH);
 });

@@ -7,6 +7,8 @@ export type TrainingRow = {
   sections: Record<string, string> | null;
   audioPath: string;
   createdAt: string;
+  lectureEditedAt: string | null;
+  audioGeneratedAt: string | null;
 };
 
 export type PurchaseRow = {
@@ -37,10 +39,15 @@ export type Database = {
     Tables: {
       trainings: {
         Row: TrainingRow;
-        Insert: Omit<TrainingRow, "id" | "createdAt" | "sections"> & {
+        Insert: Omit<
+          TrainingRow,
+          "id" | "createdAt" | "sections" | "lectureEditedAt" | "audioGeneratedAt"
+        > & {
           id?: string;
           createdAt?: string;
           sections?: Record<string, string> | null;
+          lectureEditedAt?: string | null;
+          audioGeneratedAt?: string | null;
         };
         Update: Partial<Omit<TrainingRow, "id">>;
         Relationships: [];

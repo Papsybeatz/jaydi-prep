@@ -28,7 +28,7 @@ function jsonResponse(body: RegenerateResponse, status = 200): Response {
 
 /**
  * Reset a pre-sectional lecture so the client can rebuild it with the current
- * 7-section pipeline.
+ * section pipeline.
  *
  * Ownership is enforced by the user's session: the lookup and the update both
  * filter on user_id, so another user's row reads as 404. The update itself can
@@ -69,7 +69,7 @@ export async function POST(
     return jsonResponse({ error: "Training not found." }, 404);
   }
 
-  // Regeneration re-spends seven LLM calls, so it is capped too. There is no
+  // Regeneration re-spends one LLM call per section, so it is capped too. There is no
   // extra table: a regeneration is counted from the `regenerate_started` event
   // recorded below, which is RLS-scoped and already indexed by user and time.
   const limit = getLimit("regenerate");

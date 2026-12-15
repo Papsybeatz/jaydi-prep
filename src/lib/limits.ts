@@ -1,7 +1,7 @@
 /**
  * Cost caps.
  *
- * A free signup spends real money (seven lecture sections plus a teaser), so
+ * A free signup spends real money (a lecture section per request plus a teaser), so
  * every expensive action is capped per user over a rolling 24 hours. The
  * numbers live here, and only here, and each one can be overridden from the
  * environment without a code change.

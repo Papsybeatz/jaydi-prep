@@ -1,7 +1,11 @@
 import "server-only";
 
 import { consumeAudioCredit } from "@/lib/db/purchases";
-import { getTraining, setTrainingAudioPath } from "@/lib/db/trainings";
+import {
+  getTraining,
+  setTrainingAudioGeneratedAt,
+  setTrainingAudioPath,
+} from "@/lib/db/trainings";
 import {
   createTrainingAudioUrl,
   downloadTrainingAudio,
@@ -30,6 +34,8 @@ export function createNarrationDeps(): NarrationDeps {
             id: training.id,
             lectureText: training.lectureText,
             audioPath: training.audioPath,
+            audioGeneratedAt: training.audioGeneratedAt,
+            lectureEditedAt: training.lectureEditedAt,
           }
         : null;
     },
@@ -44,6 +50,7 @@ export function createNarrationDeps(): NarrationDeps {
     createUrl: (path) => createTrainingAudioUrl(path),
     remove: removeTrainingAudioObjects,
     setAudioPath: setTrainingAudioPath,
+    setAudioGeneratedAt: setTrainingAudioGeneratedAt,
     consumeCredit: consumeAudioCredit,
   };
 }

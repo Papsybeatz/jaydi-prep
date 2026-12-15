@@ -3,8 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import AudioLocked from "@/app/training/[id]/audio-locked";
 import BottomPrompt from "@/app/training/[id]/bottom-prompt";
 import ContinueGenerating from "@/app/training/[id]/continue-generating";
+import EditLecture from "@/app/training/[id]/edit-lecture";
 import LectureBody from "@/app/training/[id]/lecture-body";
 import RegenerateTraining from "@/app/training/[id]/regenerate-training";
+import StaleAudioNotice from "@/app/training/[id]/stale-audio-notice";
 import SiteHeader from "@/components/site-header";
 import TrainingContents from "@/components/training-contents";
 import { isLegacyTruncatedLecture } from "@/lib/ai/legacyLecture";
@@ -15,6 +17,7 @@ import { isPaymentsConfigured } from "@/lib/billing/stripe";
 import { getJobTitle } from "@/lib/jobTitle";
 import { parseLectureHeadings } from "@/lib/lecture";
 import { createTrainingAudioUrl } from "@/lib/storage/trainingAudio";
+import { isNarrationStale } from "@/lib/trainings/audioStaleness";
 import { SupabaseConfigurationError } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 import styles from "./training.module.css";
@@ -76,12 +79,27 @@ export default async function TrainingPage({
   // no per-section data. They still render, but the reader offers an explicit
   // rebuild rather than pretending the lecture is complete.
   const legacyLecture = isLegacyTruncatedLecture(training);
+  // An edited lecture is complete by definition: saving clears `sections`, so
+  // deriving missing sections from the map would offer to regenerate the text
+  // the owner just wrote.
+  const lectureEdited = Boolean(training.lectureEditedAt);
   const storedSections = training.sections ?? {};
-  const missingSections = legacyLecture
-    ? []
-    : LECTURE_SECTIONS.filter((section) => !storedSections[section.id]?.trim()).map(
-        (section) => ({ id: section.id, title: section.title }),
-      );
+  const missingSections =
+    legacyLecture || lectureEdited
+      ? []
+      : LECTURE_SECTIONS.filter((section) => !storedSections[section.id]?.trim()).map(
+          (section) => ({ id: section.id, title: section.title }),
+        );
+  // A 7-section lecture from before the 8th section lands here with exactly the
+  // final section missing, so the continue affordance appends only that one and
+  // the existing text is assembled unchanged around it.
+  const missingFinalSection =
+    missingSections.length === 1 &&
+    missingSections[0].id === LECTURE_SECTIONS[LECTURE_SECTIONS.length - 1].id;
+
+  // Audio made before the latest edit no longer describes the text. It is kept
+  // (never deleted on save); the page just offers to re-narrate for one credit.
+  const audioStale = isNarrationStale(training);
 
   // A regeneration that stopped partway refreshes the page with the failed
   // section id, so the continue-generating card can label its retry and keep
@@ -93,7 +111,7 @@ export default async function TrainingPage({
     : null;
 
   let credits = 0;
-  if (!audioUrl && hasLecture) {
+  if ((!audioUrl || audioStale) && hasLecture) {
     try {
       credits = await getAudioCredits();
     } catch (error) {
@@ -160,6 +178,17 @@ export default async function TrainingPage({
           </div>
         ) : null}
 
+        {audioUrl && audioStale && (
+          <StaleAudioNotice trainingId={training.id} credits={credits} />
+        )}
+
+        {hasLecture && (
+          <EditLecture
+            trainingId={training.id}
+            lectureText={training.lectureText}
+          />
+        )}
+
         {hasLecture ? (
           <article className={styles.lecture} aria-label="Interview training lecture">
             <LectureBody lectureText={training.lectureText} />
@@ -186,8 +215,9 @@ export default async function TrainingPage({
         {hasLecture && missingSections.length > 0 && (
           <>
             <p className={styles.progressNote}>
-              {missingSections.length} of {LECTURE_SECTIONS.length} sections are still
-              to be written.
+              {missingFinalSection
+                ? `One section to add: “${missingSections[0].title}”. Your saved text is kept — this only appends the new final section.`
+                : `${missingSections.length} of ${LECTURE_SECTIONS.length} sections are still to be written.`}
             </p>
             <ContinueGenerating
               trainingId={training.id}

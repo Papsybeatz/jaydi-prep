@@ -14,6 +14,12 @@
 export type LegacyLectureLike = {
   sections: Record<string, string> | null | undefined;
   lectureText: string;
+  /**
+   * Set when the owner edited the lecture by hand. An edited lecture has its
+   * stored section map cleared, so `sections` alone would misread it as a
+   * truncated legacy row — the timestamp is what marks it complete.
+   */
+  lectureEditedAt?: string | null;
 };
 
 /** Whether a training has at least one stored, non-blank section body. */
@@ -33,10 +39,17 @@ export function hasStoredSections(
  * A legacy (pre-sectional, possibly truncated) lecture is one with no stored
  * sections but existing lecture text.
  *
+ * - lectureEditedAt set -> hand-edited, complete by definition, never legacy
  * - sections present  -> modern, not legacy
  * - sections empty + text present -> legacy, actionable
  * - sections empty + text empty -> unfinished row owned by continue-generating
+ *
+ * The edit check comes first because saving an edit clears `sections`: without
+ * it, the user would be told to regenerate the text they just wrote.
  */
 export function isLegacyTruncatedLecture(training: LegacyLectureLike): boolean {
+  if (training.lectureEditedAt) {
+    return false;
+  }
   return !hasStoredSections(training.sections) && training.lectureText.trim().length > 0;
 }

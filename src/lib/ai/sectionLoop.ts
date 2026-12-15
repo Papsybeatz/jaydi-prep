@@ -34,6 +34,15 @@ export async function runSectionLoop({
   return { ok: true };
 }
 
+/**
+ * "Writing section 3 of 8" — one formatter for every progress line, so the
+ * count can never drift between the home page, regenerate and continue flows.
+ */
+export function formatSectionProgress(index: number, title?: string): string {
+  const base = `Writing section ${index + 1} of ${LECTURE_SECTIONS.length}`;
+  return title ? `${base} — ${title}` : base;
+}
+
 type FetchLike = typeof fetch;
 
 /**

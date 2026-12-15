@@ -61,7 +61,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  // Abuse protection: every training costs real money (seven sections), so a
+  // Abuse protection: every training costs real money (one call per section), so a
   // single account can only create DAILY_TRAINING_LIMIT of them per rolling 24
   // hours. The count is scoped by RLS to this user's own rows. If the count
   // query itself fails we let the request through and log it — a database
