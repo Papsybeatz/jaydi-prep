@@ -1,0 +1,102 @@
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+  color: #1f2a1f;
+  font-size: 16px;
+}
+
+.backLink {
+  color: #586158;
+  font-size: 15px;
+}
+
+.backLink:hover {
+  color: #1f2a1f;
+}
+
+.title {
+  margin: 24px 0 8px;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  margin: 0 0 28px;
+  color: #586158;
+}
+
+.empty {
+  border: 1px solid #e0e5de;
+  border-radius: 12px;
+  padding: 24px;
+  color: #586158;
+}
+
+.empty a {
+  color: #9a2638;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: block;
+  border: 1px solid #e0e5de;
+  border-radius: 12px;
+  padding: 20px;
+  background: #ffffff;
+  color: inherit;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.card:hover {
+  border-color: #9a2638;
+  background: #fbfbf9;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cardTitle {
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  color: #586158;
+  font-size: 14px;
+}
+
+.pill {
+  border: 1px solid #ecdfc4;
+  border-radius: 999px;
+  background: #fbf6ec;
+  color: #6b5a33;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 3px 9px;
+}
+
+.chevron {
+  color: #586158;
+  font-size: 18px;
+  line-height: 1;
+}
