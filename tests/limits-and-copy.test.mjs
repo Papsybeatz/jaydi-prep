@@ -206,7 +206,7 @@ test("payments on: pricing copy keeps the paid variant", () => {
   assert.equal(copy.showPurchaseButtons, true);
   assert.equal(copy.passesNote, CHECKOUT_NOTE);
   assert.equal(JSON.stringify(copy).includes("coming soon"), false);
-  assert.equal(tierCtaLabel("Full search"), "Choose Full search");
+  assert.equal(tierCtaLabel("Three interviews"), "Choose Three interviews");
 });
 
 test("the revised /pricing wording is exact", () => {
@@ -432,8 +432,8 @@ test("no credits + no history keeps the default tier purchase", () => {
 });
 
 test("pricing card CTA says Buy again only for the last purchased tier", () => {
-  assert.equal(tierCtaLabel("Extended search", true), "Buy again");
-  assert.equal(tierCtaLabel("Extended search", false), "Choose Extended search");
+  assert.equal(tierCtaLabel("Six interviews", true), "Buy again");
+  assert.equal(tierCtaLabel("Six interviews", false), "Choose Six interviews");
   assert.equal(tierCtaLabel("One interview"), "Choose One interview");
   assert.equal(buyAgainLabel(findTierByCredits(1)), "Buy again — 1 narration — $14");
 });

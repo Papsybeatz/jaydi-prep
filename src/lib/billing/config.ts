@@ -35,7 +35,7 @@ export const PASS_TIERS: PassTier[] = [
   },
   {
     id: "search",
-    name: "Full search",
+    name: "Three interviews",
     credits: 3,
     priceCents: 2900,
     tagline: "Three narrations, one per role — for the roles you are actively interviewing for.",
@@ -43,7 +43,7 @@ export const PASS_TIERS: PassTier[] = [
   },
   {
     id: "extended",
-    name: "Extended search",
+    name: "Six interviews",
     credits: 6,
     priceCents: 4900,
     tagline: "More for less, till you land your dream job.",
