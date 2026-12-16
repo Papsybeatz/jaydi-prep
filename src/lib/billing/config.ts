@@ -30,7 +30,7 @@ export const PASS_TIERS: PassTier[] = [
     name: "One interview",
     credits: 1,
     priceCents: 1400,
-    tagline: "For the interview already on your calendar.",
+    tagline: "One narration for one role — the interview already on your calendar.",
     highlighted: false,
   },
   {
@@ -38,7 +38,7 @@ export const PASS_TIERS: PassTier[] = [
     name: "Full search",
     credits: 3,
     priceCents: 2900,
-    tagline: "One narration for each round that matters.",
+    tagline: "Three narrations, one per role — for the roles you are actively interviewing for.",
     highlighted: true,
   },
   {
@@ -46,7 +46,7 @@ export const PASS_TIERS: PassTier[] = [
     name: "Extended search",
     credits: 6,
     priceCents: 4900,
-    tagline: "For several companies at once, or a longer search.",
+    tagline: "Six narrations, one per role — for several companies at once, or a search that runs for months.",
     highlighted: false,
   },
 ];
