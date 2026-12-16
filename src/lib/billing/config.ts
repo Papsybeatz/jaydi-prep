@@ -46,7 +46,7 @@ export const PASS_TIERS: PassTier[] = [
     name: "Extended search",
     credits: 6,
     priceCents: 4900,
-    tagline: "Six narrations, one per role — for several companies at once, or a search that runs for months.",
+    tagline: "More for less, till you land your dream job.",
     highlighted: false,
   },
 ];
@@ -59,6 +59,32 @@ export function findTier(id?: string | null): PassTier | null {
     return null;
   }
   return PASS_TIERS.find((tier) => tier.id === id) ?? null;
+}
+
+export function findTierByCredits(credits: number): PassTier | null {
+  return PASS_TIERS.find((tier) => tier.credits === credits) ?? null;
+}
+
+/**
+ * The tier of the most recent purchase that matches a pass tier. Purchases are
+ * expected newest-first; grants that match no tier (e.g. test grants of 2
+ * credits) are skipped.
+ */
+export function lastPurchasedTier(
+  purchases: { credits_granted: number }[],
+): PassTier | null {
+  for (const purchase of purchases) {
+    const tier = findTierByCredits(purchase.credits_granted);
+    if (tier) {
+      return tier;
+    }
+  }
+  return null;
+}
+
+export function buyAgainLabel(tier: PassTier): string {
+  const narrations = tier.credits === 1 ? "1 narration" : `${tier.credits} narrations`;
+  return `Buy again — ${narrations} — ${formatPrice(tier.priceCents)}`;
 }
 
 /** Kept for the webhook's fallback values. */

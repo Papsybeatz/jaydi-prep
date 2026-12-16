@@ -4,11 +4,12 @@ import {
   DEFAULT_TIER,
   PASS_TIERS,
   formatPrice,
+  lastPurchasedTier,
   narrationLabel,
   pricePerNarration,
 } from "@/lib/billing/config";
 import { isPaymentsConfigured } from "@/lib/billing/stripe";
-import { getAudioCredits } from "@/lib/db/purchases";
+import { getAudioCredits, listPurchases } from "@/lib/db/purchases";
 import styles from "@/app/legal.module.css";
 import PurchaseButton from "./purchase-button";
 import {
@@ -35,6 +36,15 @@ async function remainingCredits(): Promise<number | null> {
   }
 }
 
+async function lastTierIdForUser(): Promise<string | null> {
+  try {
+    const purchases = await listPurchases();
+    return lastPurchasedTier(purchases)?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const card: React.CSSProperties = {
   border: "1px solid #e0e5de",
   borderRadius: 14,
@@ -45,6 +55,7 @@ const card: React.CSSProperties = {
 
 export default async function PricingPage() {
   const credits = await remainingCredits();
+  const lastTierId = await lastTierIdForUser();
   const paymentsReady = isPaymentsConfigured();
   const copy = getPricingCopy({ paymentsReady });
 
@@ -87,6 +98,7 @@ export default async function PricingPage() {
         >
           {PASS_TIERS.map((tier) => {
             const featured = tier.highlighted;
+            const isLastPurchased = tier.id === lastTierId;
             return (
               <div
                 key={tier.id}
@@ -136,9 +148,20 @@ export default async function PricingPage() {
 
                 {copy.showPurchaseButtons && (
                   <div style={{ marginTop: "auto" }}>
+                    {isLastPurchased && (
+                      <p
+                        style={{
+                          color: "#586158",
+                          fontSize: 13,
+                          margin: "0 0 8px",
+                        }}
+                      >
+                        You bought this before
+                      </p>
+                    )}
                     <PurchaseButton
                       passId={tier.id}
-                      label={tierCtaLabel(tier.name)}
+                      label={tierCtaLabel(tier.name, isLastPurchased)}
                       variant={featured ? "primary" : "quiet"}
                     />
                   </div>

@@ -1,5 +1,7 @@
 import {
   DEFAULT_TIER,
+  buyAgainLabel,
+  findTier,
   formatPrice,
   narrationLabel,
 } from "../../../lib/billing/config";
@@ -28,14 +30,17 @@ export type AudioPanelModel = {
   showPurchaseCta: boolean;
   showCreditCount: boolean;
   purchaseLabel: string | null;
+  purchasePassId: string | null;
 };
 
 export function getAudioPanelModel({
   paymentsReady,
   credits,
+  lastTierId = null,
 }: {
   paymentsReady: boolean;
   credits: number;
+  lastTierId?: string | null;
 }): AudioPanelModel {
   if (credits > 0) {
     return {
@@ -45,11 +50,16 @@ export function getAudioPanelModel({
       showPurchaseCta: false,
       showCreditCount: true,
       purchaseLabel: null,
+      purchasePassId: null,
     };
   }
 
   const heading = "Listen on the way there";
-  const purchaseLabel = `Unlock ${narrationLabel(DEFAULT_TIER.credits)} — ${formatPrice(DEFAULT_TIER.priceCents)}`;
+  const lastTier = findTier(lastTierId);
+  const purchaseTier = lastTier ?? DEFAULT_TIER;
+  const purchaseLabel = lastTier
+    ? buyAgainLabel(lastTier)
+    : `Unlock ${narrationLabel(DEFAULT_TIER.credits)} — ${formatPrice(DEFAULT_TIER.priceCents)}`;
 
   if (!paymentsReady) {
     return {
@@ -59,6 +69,7 @@ export function getAudioPanelModel({
       showPurchaseCta: false,
       showCreditCount: false,
       purchaseLabel: null,
+      purchasePassId: null,
     };
   }
 
@@ -69,5 +80,6 @@ export function getAudioPanelModel({
     showPurchaseCta: true,
     showCreditCount: false,
     purchaseLabel,
+    purchasePassId: purchaseTier.id,
   };
 }

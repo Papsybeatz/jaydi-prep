@@ -17,6 +17,13 @@ const {
   limitMessage,
 } = require(`${dist}/lib/limits.js`);
 const {
+  PASS_TIERS,
+  DEFAULT_TIER,
+  findTierByCredits,
+  lastPurchasedTier,
+  buyAgainLabel,
+} = require(`${dist}/lib/billing/config.js`);
+const {
   PASSES_COMING_SOON_LINE,
   CHECKOUT_NOTE,
   WHY_FREE_PARAGRAPHS,
@@ -343,4 +350,90 @@ test("a cached teaser is served without consulting the budget", async () => {
   const response = await handleTeaser("11111111-1111-4111-8111-111111111111", deps);
   assert.equal(response.status, 200);
   assert.equal(checked, 0);
+});
+
+
+// --- last purchased tier and re-purchase copy -------------------------------
+
+test("findTierByCredits maps 1/3/6 to the three tiers and rejects unknown values", () => {
+  assert.equal(findTierByCredits(1)?.id, "single");
+  assert.equal(findTierByCredits(3)?.id, "search");
+  assert.equal(findTierByCredits(6)?.id, "extended");
+  assert.equal(findTierByCredits(0), null);
+  assert.equal(findTierByCredits(2), null);
+  assert.equal(findTierByCredits(9), null);
+});
+
+test("lastPurchasedTier picks the newest matching purchase and skips unknown grants", () => {
+  assert.equal(
+    lastPurchasedTier([
+      { credits_granted: 6 },
+      { credits_granted: 3 },
+      { credits_granted: 1 },
+    ])?.id,
+    "extended",
+  );
+  // A newer non-tier grant (e.g. a test grant of 2 credits) is skipped.
+  assert.equal(
+    lastPurchasedTier([
+      { credits_granted: 2 },
+      { credits_granted: 6 },
+      { credits_granted: 1 },
+    ])?.id,
+    "extended",
+  );
+  assert.equal(lastPurchasedTier([{ credits_granted: 2 }]), null);
+  assert.equal(lastPurchasedTier([]), null);
+});
+
+test("the third-tier tagline is the owner's exact wording", () => {
+  const extended = PASS_TIERS.find((tier) => tier.id === "extended");
+  assert.ok(extended);
+  assert.equal(extended.tagline, "More for less, till you land your dream job.");
+});
+
+test("no credits + last tier offers Buy again with that pass", () => {
+  const model = getAudioPanelModel({
+    paymentsReady: true,
+    credits: 0,
+    lastTierId: "extended",
+  });
+  assert.equal(model.variant, "buy");
+  assert.equal(model.purchasePassId, "extended");
+  assert.equal(model.purchaseLabel, "Buy again — 6 narrations — $49");
+
+  const content = getBottomPromptContent({
+    hasAudio: false,
+    hasLecture: true,
+    credits: 0,
+    paymentsReady: true,
+    lastTierId: "extended",
+  });
+  assert.equal(content.variant, "buy");
+  assert.equal(content.passId, "extended");
+  assert.equal(content.cta, "Buy again — 6 narrations — $49");
+});
+
+test("no credits + no history keeps the default tier purchase", () => {
+  const model = getAudioPanelModel({ paymentsReady: true, credits: 0 });
+  assert.equal(model.variant, "buy");
+  assert.equal(model.purchasePassId, DEFAULT_TIER.id);
+  assert.equal(model.purchaseLabel, "Unlock 3 audio narrations — $29");
+
+  const content = getBottomPromptContent({
+    hasAudio: false,
+    hasLecture: true,
+    credits: 0,
+    paymentsReady: true,
+  });
+  assert.equal(content.variant, "buy");
+  assert.equal(content.passId, DEFAULT_TIER.id);
+  assert.equal(content.cta, "Unlock 3 audio narrations — $29");
+});
+
+test("pricing card CTA says Buy again only for the last purchased tier", () => {
+  assert.equal(tierCtaLabel("Extended search", true), "Buy again");
+  assert.equal(tierCtaLabel("Extended search", false), "Choose Extended search");
+  assert.equal(tierCtaLabel("One interview"), "Choose One interview");
+  assert.equal(buyAgainLabel(findTierByCredits(1)), "Buy again — 1 narration — $14");
 });

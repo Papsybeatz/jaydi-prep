@@ -73,6 +73,6 @@ export function getPricingCopy({
   };
 }
 
-export function tierCtaLabel(name: string): string {
-  return `Choose ${name}`;
+export function tierCtaLabel(name: string, isLastPurchased = false): string {
+  return isLastPurchased ? "Buy again" : `Choose ${name}`;
 }

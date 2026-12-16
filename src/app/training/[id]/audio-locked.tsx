@@ -37,13 +37,15 @@ export default function AudioLocked({
   lectureText,
   credits,
   paymentsReady,
+  lastTierId = null,
 }: {
   trainingId: string;
   lectureText: string;
   credits: number;
   paymentsReady: boolean;
+  lastTierId?: string | null;
 }) {
-  const model = getAudioPanelModel({ paymentsReady, credits });
+  const model = getAudioPanelModel({ paymentsReady, credits, lastTierId });
 
   return (
     <section aria-label="Audio narration" style={card}>
@@ -72,7 +74,7 @@ export default function AudioLocked({
       {model.showPurchaseCta && model.purchaseLabel && (
         <div style={{ marginTop: 18 }}>
           <PurchaseButton
-            passId={DEFAULT_TIER.id}
+            passId={model.purchasePassId ?? DEFAULT_TIER.id}
             label={model.purchaseLabel}
           />
         </div>

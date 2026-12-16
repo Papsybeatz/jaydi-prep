@@ -19,12 +19,14 @@ export default function BottomPrompt({
   hasAudio,
   hasLecture = true,
   paymentsReady = true,
+  lastTierId = null,
 }: {
   trainingId: string;
   credits: number;
   hasAudio: boolean;
   hasLecture?: boolean;
   paymentsReady?: boolean;
+  lastTierId?: string | null;
 }) {
   const containerRef = useRef<HTMLElement | null>(null);
   const reportedView = useRef(false);
@@ -69,6 +71,7 @@ export default function BottomPrompt({
     hasLecture,
     credits,
     paymentsReady,
+    lastTierId,
   });
   if (!content) {
     return null;
@@ -112,7 +115,7 @@ export default function BottomPrompt({
         />
       ) : content.variant === "buy" ? (
         <PurchaseButton
-          passId={DEFAULT_TIER.id}
+          passId={content.passId ?? DEFAULT_TIER.id}
           label={content.cta}
           onClick={() => trackEvent("buy_prompt_click", { trainingId })}
         />

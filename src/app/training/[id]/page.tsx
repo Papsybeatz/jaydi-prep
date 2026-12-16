@@ -12,7 +12,8 @@ import TrainingContents from "@/components/training-contents";
 import { isLegacyTruncatedLecture } from "@/lib/ai/legacyLecture";
 import { LECTURE_SECTIONS } from "@/lib/ai/lectureSections";
 import { getTraining } from "@/lib/db/trainings";
-import { getAudioCredits } from "@/lib/db/purchases";
+import { getAudioCredits, listPurchases } from "@/lib/db/purchases";
+import { lastPurchasedTier } from "@/lib/billing/config";
 import { isPaymentsConfigured } from "@/lib/billing/stripe";
 import { getJobTitle } from "@/lib/jobTitle";
 import { parseLectureHeadings } from "@/lib/lecture";
@@ -111,9 +112,12 @@ export default async function TrainingPage({
     : null;
 
   let credits = 0;
+  let lastTierId: string | null = null;
   if ((!audioUrl || audioStale) && hasLecture) {
     try {
       credits = await getAudioCredits();
+      const purchases = await listPurchases();
+      lastTierId = lastPurchasedTier(purchases)?.id ?? null;
     } catch (error) {
       console.error("Could not read audio credits for the training page.", error);
     }
@@ -174,6 +178,7 @@ export default async function TrainingPage({
               lectureText={training.lectureText}
               credits={credits}
               paymentsReady={paymentsReady}
+              lastTierId={lastTierId}
             />
           </div>
         ) : null}
@@ -209,6 +214,7 @@ export default async function TrainingPage({
             hasAudio={Boolean(training.audioPath)}
             hasLecture={hasLecture}
             paymentsReady={paymentsReady}
+            lastTierId={lastTierId}
           />
         )}
 

@@ -1,5 +1,7 @@
 import {
   DEFAULT_TIER,
+  buyAgainLabel,
+  findTier,
   formatPrice,
   narrationLabel,
 } from "../../../lib/billing/config";
@@ -24,6 +26,8 @@ export type BottomPromptContent = {
   body: string;
   /** Empty for the coming-soon variant, which renders no action. */
   cta: string;
+  /** Tier the purchase action should check out; null when there is no action. */
+  passId: string | null;
 };
 
 export function getBottomPromptContent({
@@ -31,11 +35,13 @@ export function getBottomPromptContent({
   hasLecture,
   credits,
   paymentsReady = true,
+  lastTierId = null,
 }: {
   hasAudio: boolean;
   hasLecture: boolean;
   credits: number;
   paymentsReady?: boolean;
+  lastTierId?: string | null;
 }): BottomPromptContent | null {
   if (hasAudio || !hasLecture) {
     return null;
@@ -51,6 +57,7 @@ export function getBottomPromptContent({
       heading,
       body,
       cta: `Narrate this lecture — 1 credit (${credits} left)`,
+      passId: null,
     };
   }
 
@@ -60,6 +67,18 @@ export function getBottomPromptContent({
       heading,
       body: NARRATION_COMING_SOON_LINE,
       cta: "",
+      passId: null,
+    };
+  }
+
+  const lastTier = findTier(lastTierId);
+  if (lastTier) {
+    return {
+      variant: "buy",
+      heading,
+      body,
+      cta: buyAgainLabel(lastTier),
+      passId: lastTier.id,
     };
   }
 
@@ -68,5 +87,6 @@ export function getBottomPromptContent({
     heading,
     body,
     cta: `Unlock ${narrationLabel(DEFAULT_TIER.credits)} — ${formatPrice(DEFAULT_TIER.priceCents)}`,
+    passId: DEFAULT_TIER.id,
   };
 }
