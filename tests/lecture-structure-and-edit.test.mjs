@@ -71,6 +71,57 @@ test("the execution instruction is profession-agnostic and ordered", () => {
   }
 });
 
+test("the execution instruction sets the benchmark quality bar", () => {
+  const section = LECTURE_SECTIONS.find((entry) => entry.id === "execute-the-role");
+  const instruction = section.instruction;
+
+  // Profession-agnostic wording across non-software roles.
+  for (const role of [
+    "backend engineer",
+    "nurse",
+    "teacher",
+    "marketing manager",
+    "finance analyst",
+  ]) {
+    assert.ok(instruction.includes(role), `instruction must mention ${role}`);
+  }
+  assert.match(instruction, /never assume software/);
+
+  // Sequenced plan shipping a first owned deliverable.
+  assert.match(instruction, /shipping a first owned deliverable/);
+
+  // First move is named concretely with real components and unlocks downstream.
+  assert.match(instruction, /actual system, process or artefact/);
+  assert.match(instruction, /real components/);
+  assert.match(instruction, /never a category/);
+  assert.match(instruction, /unlocks everything downstream/);
+
+  // Trade-offs demand a chosen side, never a neutral listing.
+  assert.match(instruction, /at least three trade-offs/);
+  assert.match(instruction, /real choice with the side the candidate would take and why/);
+  assert.match(instruction, /never a neutral 'whether X or Y'/);
+  assert.match(instruction, /never hedge a trade-off/);
+
+  // Measures and risks paired with mitigations.
+  assert.match(instruction, /measures a hiring manager in this role would actually use/);
+  assert.match(instruction, /two or three risks/);
+  assert.match(instruction, /each paired with the mitigation/);
+
+  // 60-second close commits to the first move rather than planning to learn.
+  assert.match(instruction, /opening with the first move/);
+  assert.match(instruction, /closing with a commitment/);
+  assert.match(instruction, /decisive claim about what they would build first/);
+  assert.match(instruction, /outcome it makes possible/);
+  assert.match(instruction, /not a plan to decide or to learn first/);
+  assert.match(instruction, /never end on 'I would spend time learning'/);
+
+  // Resume evidence and an explicit quality bar.
+  assert.match(instruction, /Quality bar:/);
+  assert.match(instruction, /specific and opinionated/);
+  assert.match(instruction, /named systems, components and measures/);
+  assert.match(instruction, /use them as evidence rather than restating them as intentions/);
+});
+
 test("progress copy counts to 8", () => {
   assert.equal(formatSectionProgress(0), "Writing section 1 of 8");
   assert.equal(formatSectionProgress(7, "How to execute the role"),
